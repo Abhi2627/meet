@@ -8,8 +8,11 @@ export interface JoinInfo {
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
+    // Only send the JSON header when there is a body — an empty body with
+    // this content-type is rejected by the server's body parser.
+    ...(body
+      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : {}),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
