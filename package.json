@@ -1,0 +1,17 @@
+{
+  "name": "meet",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI-native video conferencing platform",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n backend,web -c blue,green \"npm run dev -w apps/backend\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w apps/backend && npm run build -w apps/web",
+    "typecheck": "npm run typecheck -w apps/backend && npm run typecheck -w apps/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
