@@ -6,7 +6,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
   app.enableCors({ origin: true }); // tighten before production
-  const port = process.env.PORT ?? 3001;
+  const port = process.env.PORT ?? 5100;
   await app.listen(port);
   console.log(`[meet] backend listening on http://localhost:${port}`);
 }
