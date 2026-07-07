@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { api, hostKeys } from '../api';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -16,7 +16,8 @@ export default function HomePage() {
     setBusy(true);
     setError(null);
     try {
-      const { room } = await api.createRoom();
+      const { room, hostKey } = await api.createRoom();
+      hostKeys.save(room, hostKey); // creator becomes host on join
       navigate(`/room/${room}?name=${encodeURIComponent(identity())}`);
     } catch (e) {
       setError((e as Error).message);

@@ -1,33 +1,65 @@
-import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Param, Post } from '@nestjs/common';
 import { MeetingsService, JoinInfo } from './meetings.service';
+
+const SAFE = /^[\w-]{1,64}$/;
+
+function assertSafe(value: string, field: string) {
+  if (!SAFE.test(value)) {
+    throw new BadRequestException(`${field}: letters, numbers, _ and - only (max 64)`);
+  }
+}
 
 class JoinRoomDto {
   room!: string;
   identity!: string;
   name?: string;
+  hostKey?: string;
+}
+
+class HostActionDto {
+  hostKey!: string;
+  identity!: string;
+  muted?: boolean;
 }
 
 @Controller('meetings')
 export class MeetingsController {
   constructor(private readonly meetings: MeetingsService) {}
 
-  /** POST /api/meetings — create a new room id */
+  /** POST /api/meetings — create a room; response includes the creator's hostKey */
   @Post()
   createRoom() {
     return this.meetings.createRoom();
   }
 
-  /** POST /api/meetings/join — get a LiveKit token for a room */
+  /** POST /api/meetings/join — LiveKit token; valid hostKey ⇒ host role */
   @Post('join')
   async join(@Body() body: JoinRoomDto): Promise<JoinInfo> {
     if (!body?.room || !body?.identity) {
       throw new BadRequestException('room and identity are required');
     }
-    // Basic input hygiene until real auth lands (Phase 1)
-    const safe = /^[\w-]{1,64}$/;
-    if (!safe.test(body.room) || !safe.test(body.identity)) {
-      throw new BadRequestException('room/identity: letters, numbers, _ and - only (max 64)');
+    assertSafe(body.room, 'room');
+    assertSafe(body.identity, 'identity');
+    return this.meetings.issueToken(body.room, body.identity, body.name, body.hostKey);
+  }
+
+  /** POST /api/meetings/:room/mute — host-only, server-enforced */
+  @Post(':room/mute')
+  mute(@Param('room') room: string, @Body() body: HostActionDto) {
+    if (!body?.hostKey || !body?.identity) {
+      throw new BadRequestException('hostKey and identity are required');
     }
-    return this.meetings.issueToken(body.room, body.identity, body.name);
+    assertSafe(room, 'room');
+    return this.meetings.setParticipantMuted(room, body.hostKey, body.identity, body.muted ?? true);
+  }
+
+  /** POST /api/meetings/:room/remove — host-only */
+  @Post(':room/remove')
+  remove(@Param('room') room: string, @Body() body: HostActionDto) {
+    if (!body?.hostKey || !body?.identity) {
+      throw new BadRequestException('hostKey and identity are required');
+    }
+    assertSafe(room, 'room');
+    return this.meetings.removeParticipant(room, body.hostKey, body.identity);
   }
 }

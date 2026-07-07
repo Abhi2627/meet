@@ -7,6 +7,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': 'http://localhost:5100',
+      '/chat': { target: 'http://localhost:5100', ws: true },
+      '/socket.io': { target: 'http://localhost:5100', ws: true },
     },
   },
 });

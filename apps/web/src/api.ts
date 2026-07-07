@@ -3,6 +3,7 @@ export interface JoinInfo {
   token: string;
   room: string;
   identity: string;
+  role: 'host' | 'participant';
 }
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
@@ -22,7 +23,16 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
-  createRoom: () => post<{ room: string }>('/api/meetings'),
-  join: (room: string, identity: string, name?: string) =>
-    post<JoinInfo>('/api/meetings/join', { room, identity, name }),
+  createRoom: () => post<{ room: string; hostKey: string }>('/api/meetings'),
+  join: (room: string, identity: string, name?: string, hostKey?: string) =>
+    post<JoinInfo>('/api/meetings/join', { room, identity, name, hostKey }),
+  mute: (room: string, hostKey: string, identity: string, muted: boolean) =>
+    post(`/api/meetings/${room}/mute`, { hostKey, identity, muted }),
+  remove: (room: string, hostKey: string, identity: string) =>
+    post(`/api/meetings/${room}/remove`, { hostKey, identity }),
+};
+
+export const hostKeys = {
+  save: (room: string, key: string) => sessionStorage.setItem(`hostKey:${room}`, key),
+  get: (room: string) => sessionStorage.getItem(`hostKey:${room}`) ?? undefined,
 };
