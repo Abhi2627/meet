@@ -1,8 +1,19 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import {
+  AccessToken,
+  EgressClient,
+  EncodedFileOutput,
+  RoomServiceClient,
+} from 'livekit-server-sdk';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../../db/database.service';
+import { LobbyService } from './lobby.service';
 
 export interface JoinInfo {
   serverUrl: string;
@@ -15,10 +26,14 @@ export interface JoinInfo {
 @Injectable()
 export class MeetingsService {
   private roomService: RoomServiceClient | null = null;
+  private egressClient: EgressClient | null = null;
+  /** room → active egressId */
+  private activeRecordings = new Map<string, string>();
 
   constructor(
     private readonly config: ConfigService,
     private readonly database: DatabaseService,
+    private readonly lobby: LobbyService,
   ) {}
 
   private creds() {
@@ -67,6 +82,21 @@ export class MeetingsService {
     }
   }
 
+  waitingRoomEnabled(room: string): boolean {
+    const row = this.database.db
+      .prepare('SELECT waiting_room FROM rooms WHERE room = ?')
+      .get(room) as { waiting_room: number } | undefined;
+    return !!row && row.waiting_room === 1;
+  }
+
+  setWaitingRoom(room: string, hostKey: string, enabled: boolean) {
+    this.assertHost(room, hostKey);
+    this.database.db
+      .prepare('UPDATE rooms SET waiting_room = ? WHERE room = ?')
+      .run(enabled ? 1 : 0, room);
+    return { ok: true, waitingRoom: enabled };
+  }
+
   /** Mint a LiveKit access token. hostKey (if valid) grants host role. */
   async issueToken(
     room: string,
@@ -76,6 +106,15 @@ export class MeetingsService {
   ): Promise<JoinInfo> {
     const { apiKey, apiSecret, serverUrl } = this.creds();
     const role: JoinInfo['role'] = this.isHost(room, hostKey) ? 'host' : 'participant';
+
+    // Waiting room: guests need host approval before a token is issued.
+    if (
+      role !== 'host' &&
+      this.waitingRoomEnabled(room) &&
+      !this.lobby.isApproved(room, identity)
+    ) {
+      throw new ForbiddenException('WAITING');
+    }
 
     const at = new AccessToken(apiKey, apiSecret, {
       identity,
@@ -110,6 +149,57 @@ export class MeetingsService {
   async removeParticipant(room: string, hostKey: string, identity: string) {
     this.assertHost(room, hostKey);
     await this.rooms().removeParticipant(room, identity);
+    // A removed guest must be re-admitted through the waiting room
+    this.lobby.revoke(room, identity);
     return { ok: true, identity, removed: true };
+  }
+
+  // ---------- Recording (LiveKit egress) ----------
+
+  private egress(): EgressClient {
+    if (!this.egressClient) {
+      const { apiKey, apiSecret, serverUrl } = this.creds();
+      this.egressClient = new EgressClient(serverUrl.replace(/^ws/, 'http'), apiKey, apiSecret);
+    }
+    return this.egressClient;
+  }
+
+  /**
+   * Start a room-composite recording to an MP4 file.
+   * Requires the LiveKit egress worker (docker: livekit/egress) — `livekit-server --dev`
+   * alone does not include it; we surface a clear 503 in that case.
+   */
+  async startRecording(room: string, hostKey: string) {
+    this.assertHost(room, hostKey);
+    if (this.activeRecordings.has(room)) {
+      return { ok: true, recording: true, egressId: this.activeRecordings.get(room) };
+    }
+    try {
+      const info = await this.egress().startRoomCompositeEgress(room, {
+        file: new EncodedFileOutput({ filepath: `recordings/${room}-{time}.mp4` }),
+      });
+      this.activeRecordings.set(room, info.egressId);
+      return { ok: true, recording: true, egressId: info.egressId };
+    } catch (e) {
+      throw new ServiceUnavailableException(
+        'Recording service (LiveKit egress) is not configured. See README → Recording.',
+      );
+    }
+  }
+
+  async stopRecording(room: string, hostKey: string) {
+    this.assertHost(room, hostKey);
+    const egressId = this.activeRecordings.get(room);
+    if (!egressId) return { ok: true, recording: false };
+    try {
+      await this.egress().stopEgress(egressId);
+    } finally {
+      this.activeRecordings.delete(room);
+    }
+    return { ok: true, recording: false };
+  }
+
+  isRecording(room: string): boolean {
+    return this.activeRecordings.has(room);
   }
 }

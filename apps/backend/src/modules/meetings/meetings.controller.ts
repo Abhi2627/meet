@@ -62,4 +62,26 @@ export class MeetingsController {
     assertSafe(room, 'room');
     return this.meetings.removeParticipant(room, body.hostKey, body.identity);
   }
+
+  /** POST /api/meetings/:room/waiting-room — host-only toggle */
+  @Post(':room/waiting-room')
+  waitingRoom(@Param('room') room: string, @Body() body: { hostKey?: string; enabled?: boolean }) {
+    if (!body?.hostKey || typeof body.enabled !== 'boolean') {
+      throw new BadRequestException('hostKey and enabled are required');
+    }
+    assertSafe(room, 'room');
+    return this.meetings.setWaitingRoom(room, body.hostKey, body.enabled);
+  }
+
+  /** POST /api/meetings/:room/recording — host-only start/stop */
+  @Post(':room/recording')
+  recording(@Param('room') room: string, @Body() body: { hostKey?: string; action?: string }) {
+    if (!body?.hostKey || !['start', 'stop'].includes(body.action ?? '')) {
+      throw new BadRequestException('hostKey and action (start|stop) are required');
+    }
+    assertSafe(room, 'room');
+    return body.action === 'start'
+      ? this.meetings.startRecording(room, body.hostKey)
+      : this.meetings.stopRecording(room, body.hostKey);
+  }
 }

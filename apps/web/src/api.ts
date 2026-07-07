@@ -30,6 +30,10 @@ export const api = {
     post(`/api/meetings/${room}/mute`, { hostKey, identity, muted }),
   remove: (room: string, hostKey: string, identity: string) =>
     post(`/api/meetings/${room}/remove`, { hostKey, identity }),
+  setWaitingRoom: (room: string, hostKey: string, enabled: boolean) =>
+    post<{ waitingRoom: boolean }>(`/api/meetings/${room}/waiting-room`, { hostKey, enabled }),
+  recording: (room: string, hostKey: string, action: 'start' | 'stop') =>
+    post<{ recording: boolean }>(`/api/meetings/${room}/recording`, { hostKey, action }),
 };
 
 export const hostKeys = {

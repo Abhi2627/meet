@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './db/database.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { CaptionsModule } from './modules/captions/captions.module';
 import { HealthController } from './health.controller';
 
 /**
@@ -15,6 +16,7 @@ import { HealthController } from './health.controller';
     DatabaseModule,
     MeetingsModule,
     ChatModule,
+    CaptionsModule,
   ],
   controllers: [HealthController],
 })

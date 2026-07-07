@@ -115,3 +115,44 @@ button:disabled { opacity: 0.6; cursor: default; }
 .p-actions button { padding: 4px 10px; font-size: 0.75rem; background: #23262c; }
 .p-actions button.danger { background: #5c2b29; }
 .participants-panel .error { padding: 0 14px; }
+
+/* ---------- Waiting room / lobby ---------- */
+.lobby-section { border-bottom: 1px solid #23262c; padding-bottom: 8px; }
+.lobby-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; font-size: 0.85rem; color: #9aa0a6; font-weight: 600;
+}
+.lobby-header button { padding: 3px 12px; font-size: 0.75rem; background: #23262c; }
+.lobby-request {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 14px; font-size: 0.9rem;
+}
+.lobby-empty { padding: 4px 14px 8px; color: #5f6368; font-size: 0.8rem; }
+.pulse {
+  width: 14px; height: 14px; border-radius: 50%; background: #4c8bf5;
+  margin: 6px auto; animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+
+/* ---------- Captions ---------- */
+.captions-overlay {
+  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+  max-width: 75%; z-index: 10; pointer-events: none;
+}
+.caption-line {
+  background: rgba(0, 0, 0, 0.75); color: #fff; padding: 6px 14px;
+  border-radius: 8px; font-size: 1rem; line-height: 1.35; text-align: center;
+}
+.caption-line strong { color: #8ab4f8; font-weight: 600; }
+.caption-line.unsupported { color: #f2b880; font-size: 0.85rem; }
+.room-stage { position: relative; }
+
+/* ---------- Misc ---------- */
+.rec-dot { color: #f28b82; font-size: 0.8rem; font-weight: 700; animation: pulse 1.6s infinite; }
+.toast {
+  position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
+  background: #2c2f36; color: #e8eaed; padding: 10px 18px; border-radius: 8px;
+  font-size: 0.85rem; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+.room-main { position: relative; }

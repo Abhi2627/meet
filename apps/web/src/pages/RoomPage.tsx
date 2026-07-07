@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ControlBar,
@@ -13,6 +13,9 @@ import '@livekit/components-styles';
 import { api, hostKeys, JoinInfo } from '../api';
 import ChatPanel from '../components/ChatPanel';
 import ParticipantsPanel from '../components/ParticipantsPanel';
+import CaptionsOverlay from '../components/CaptionsOverlay';
+import { useLobbyGuest, useLobbyHost } from '../hooks/useLobby';
+import { useCaptions } from '../hooks/useCaptions';
 
 function Stage() {
   const tracks = useTracks(
@@ -35,22 +38,78 @@ export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+
+  const [displayName] = useState(() => params.get('name') ?? `guest-${Math.floor(Math.random() * 1e4)}`);
+  // Stable identity for this join attempt — the waiting-room approval is keyed to it
+  const [identity] = useState(() => `${displayName}-${Math.random().toString(36).slice(2, 7)}`);
+
   const [join, setJoin] = useState<JoinInfo | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<SidePanel>('chat');
-  const [displayName] = useState(() => params.get('name') ?? `guest-${Math.floor(Math.random() * 1e4)}`);
+  const [ccOn, setCcOn] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const hostKey = roomId ? hostKeys.get(roomId) : undefined;
 
-  useEffect(() => {
+  const tryJoin = useCallback(() => {
     if (!roomId) return;
-    // Identity must be unique per participant in a room
-    const identity = `${displayName}-${Math.random().toString(36).slice(2, 7)}`;
     api
       .join(roomId, identity, displayName, hostKey)
-      .then(setJoin)
-      .catch((e) => setError(e.message));
-  }, [roomId, displayName, hostKey]);
+      .then((info) => {
+        setJoin(info);
+        setWaiting(false);
+      })
+      .catch((e) => {
+        if ((e as Error).message === 'WAITING') setWaiting(true);
+        else setError((e as Error).message);
+      });
+  }, [roomId, identity, displayName, hostKey]);
+
+  useEffect(() => {
+    tryJoin();
+  }, [tryJoin]);
+
+  // Guest lobby: wait for host approval, then retry the join
+  useLobbyGuest(
+    roomId ?? '',
+    identity,
+    displayName,
+    waiting && !denied,
+    () => tryJoin(),
+    () => {
+      setWaiting(false);
+      setDenied(true);
+    },
+  );
+
+  // Host lobby: see and resolve pending requests (runs regardless of open panel)
+  const isHost = join?.role === 'host';
+  const lobby = useLobbyHost(roomId ?? '', hostKey, !!isHost);
+
+  const { captions, supported: ccSupported } = useCaptions(
+    roomId ?? '',
+    identity,
+    displayName,
+    !!join && ccOn,
+  );
+
+  function flash(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  }
+
+  async function toggleRecording() {
+    if (!roomId || !hostKey) return;
+    try {
+      const res = await api.recording(roomId, hostKey, recording ? 'stop' : 'start');
+      setRecording(res.recording);
+    } catch (e) {
+      flash((e as Error).message);
+    }
+  }
 
   if (error) {
     return (
@@ -62,9 +121,28 @@ export default function RoomPage() {
     );
   }
 
-  if (!join || !roomId) return <main className="home"><p>Connecting…</p></main>;
+  if (denied) {
+    return (
+      <main className="home">
+        <h1>Not admitted</h1>
+        <p className="tagline">The host declined your request to join.</p>
+        <button onClick={() => navigate('/')}>Back home</button>
+      </main>
+    );
+  }
 
-  const isHost = join.role === 'host';
+  if (waiting) {
+    return (
+      <main className="home">
+        <h1>Waiting to join…</h1>
+        <p className="tagline">The host has been notified. You'll join automatically once admitted.</p>
+        <div className="pulse" />
+        <button onClick={() => navigate('/')}>Leave</button>
+      </main>
+    );
+  }
+
+  if (!join || !roomId) return <main className="home"><p>Connecting…</p></main>;
 
   return (
     <LiveKitRoom
@@ -82,18 +160,33 @@ export default function RoomPage() {
           <div className="room-topbar">
             <span className="room-code">{roomId}</span>
             {isHost && <span className="p-badge">host</span>}
+            {recording && <span className="rec-dot">● REC</span>}
             <span className="spacer" />
+            <button
+              className={ccOn ? 'active' : ''}
+              title={ccSupported ? 'Live captions' : 'Captions not supported in this browser'}
+              onClick={() => setCcOn(!ccOn)}
+            >
+              CC
+            </button>
+            {isHost && (
+              <button className={recording ? 'active' : ''} onClick={toggleRecording}>
+                {recording ? 'Stop rec' : 'Record'}
+              </button>
+            )}
             <button className={panel === 'chat' ? 'active' : ''} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>
               Chat
             </button>
             <button className={panel === 'people' ? 'active' : ''} onClick={() => setPanel(panel === 'people' ? null : 'people')}>
-              People
+              People{isHost && lobby.pending.length > 0 ? ` (${lobby.pending.length})` : ''}
             </button>
           </div>
           <div className="room-stage">
             <Stage />
+            {ccOn && <CaptionsOverlay captions={captions} supported={ccSupported} />}
           </div>
           <ControlBar variation="minimal" controls={{ camera: true, microphone: true, screenShare: true, leave: true }} />
+          {toast && <div className="toast">{toast}</div>}
         </div>
 
         {panel && (
@@ -104,14 +197,15 @@ export default function RoomPage() {
                 identity={join.identity}
                 name={displayName}
                 hostKey={hostKey}
-                isHost={isHost}
+                isHost={!!isHost}
               />
             ) : (
               <ParticipantsPanel
                 room={roomId}
                 hostKey={hostKey}
-                isHost={isHost}
+                isHost={!!isHost}
                 selfIdentity={join.identity}
+                lobby={isHost ? lobby : undefined}
               />
             )}
           </aside>

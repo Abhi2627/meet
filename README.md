@@ -39,10 +39,24 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - `npm run build` — production builds
 - `npm run typecheck` — TS checks across workspaces
 
+## Features (Phase 1)
+
+- Multi-party video/audio, screen share, custom room UI
+- **Chat**: persistent, edit/delete own messages, host moderation delete, reply-to, history for late joiners
+- **Host controls**: server-enforced mute (revokes publish permission), remove participant
+- **Waiting room**: on by default; guests wait until admitted (People panel → Admit/Deny; toggleable)
+- **Live captions (CC)**: browser speech recognition per participant (Chrome/Safari; no API keys), broadcast to the room, finals persisted as the meeting transcript (`GET /api/captions/:room/transcript`) — this transcript store is what Phase 2 AI features read
+- **Recording**: host-only start/stop via LiveKit egress — requires the egress worker:
+  ```sh
+  # optional; recording only. Requires Docker + Redis. See https://docs.livekit.io/home/self-hosting/egress/
+  docker run --rm -e EGRESS_CONFIG_FILE=/egress.yaml -v $(pwd)/egress.yaml:/egress.yaml livekit/egress
+  ```
+  Without it, the Record button returns a clear "not configured" message; everything else works.
+
 ## Roadmap (short)
 
-- **Phase 0 (this)** — working multi-party call
-- **Phase 1** — chat (delete/edit/threads), host controls, recording, captions
+- **Phase 0** ✅ — working multi-party call
+- **Phase 1** ✅ — chat (delete/edit/reply), host controls, waiting room, captions/transcript, recording hooks
 - **Phase 2** — AI co-host: live summary, Q&A auto-answer, question clustering
 - **Phase 2.5** — agenda/time governance, real-time content safety
 - **Phase 3+** — AI hiring funnel (profile intel → proctored OA → AI interview), integrity engine

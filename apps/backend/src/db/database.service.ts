@@ -48,6 +48,23 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         deleted_at  TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room, created_at);
+
+      CREATE TABLE IF NOT EXISTS transcripts (
+        id           TEXT PRIMARY KEY,
+        room         TEXT NOT NULL,
+        speaker_id   TEXT NOT NULL,
+        speaker_name TEXT NOT NULL,
+        text         TEXT NOT NULL,
+        created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_transcripts_room ON transcripts(room, created_at);
     `);
+
+    // Additive migrations for existing databases
+    try {
+      this._db.exec('ALTER TABLE rooms ADD COLUMN waiting_room INTEGER NOT NULL DEFAULT 1');
+    } catch {
+      /* column already exists */
+    }
   }
 }

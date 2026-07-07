@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { useParticipants } from '@livekit/components-react';
 import { api } from '../api';
+import type { PendingGuest } from '../hooks/useLobby';
+
+interface LobbyControls {
+  pending: PendingGuest[];
+  waitingRoom: boolean | null;
+  setWaitingRoomState: (v: boolean) => void;
+  admit: (identity: string) => void;
+  deny: (identity: string) => void;
+}
 
 interface Props {
   room: string;
   hostKey?: string;
   isHost: boolean;
   selfIdentity: string;
+  lobby?: LobbyControls;
 }
 
-export default function ParticipantsPanel({ room, hostKey, isHost, selfIdentity }: Props) {
+export default function ParticipantsPanel({ room, hostKey, isHost, selfIdentity, lobby }: Props) {
   const participants = useParticipants();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +38,42 @@ export default function ParticipantsPanel({ room, hostKey, isHost, selfIdentity 
     }
   }
 
+  async function toggleWaitingRoom() {
+    if (!hostKey || !lobby || lobby.waitingRoom === null) return;
+    try {
+      const res = await api.setWaitingRoom(room, hostKey, !lobby.waitingRoom);
+      lobby.setWaitingRoomState(res.waitingRoom);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   return (
     <div className="participants-panel">
       <div className="panel-title">Participants ({participants.length})</div>
+
+      {isHost && lobby && (
+        <div className="lobby-section">
+          <div className="lobby-header">
+            <span>Waiting room</span>
+            <button onClick={toggleWaitingRoom}>
+              {lobby.waitingRoom === null ? '…' : lobby.waitingRoom ? 'On' : 'Off'}
+            </button>
+          </div>
+          {lobby.pending.map((g) => (
+            <div key={g.identity} className="lobby-request">
+              <span className="p-name">{g.name}</span>
+              <span className="p-actions">
+                <button onClick={() => lobby.admit(g.identity)}>Admit</button>
+                <button className="danger" onClick={() => lobby.deny(g.identity)}>Deny</button>
+              </span>
+            </div>
+          ))}
+          {lobby.pending.length === 0 && lobby.waitingRoom && (
+            <div className="lobby-empty">No one waiting</div>
+          )}
+        </div>
+      )}
       <ul>
         {participants.map((p) => {
           const self = p.identity === selfIdentity;
