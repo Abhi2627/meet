@@ -30,6 +30,7 @@
 - 1:1 and group video/audio calls, screen share (with per-app share and system audio), meeting scheduling and links, waiting room, host controls, recording, live captions, virtual backgrounds.
 - **Chat done right:** delete/edit own messages, host delete-any, reply threads, reactions, pinned messages, file share, persistent chat after meeting ends, message search.
 - **Resilience:** adaptive bitrate (simulcast/SVC), auto-reconnect with state restore, audio-only fallback on weak networks, graceful degradation instead of hard failure.
+- **Quality on bad networks, layered honestly:** (1) adaptive streaming + packet-loss concealment so degradation is gradual, not a freeze (done, Phase 1); (2) server-persisted transcript means dropped participants never lose context — "catch me up" replays what the network ate (Phase 2); (3) AI enhancement: in-browser noise suppression (Krisp/RNNoise-class) is feasible and planned; real-time video super-resolution requires GPU-native clients — deferred to the native-app phase, not promised for web.
 - Cross-device: responsive web app first (works on any device with a browser), packaged later as desktop (Electron/Tauri) and mobile (React Native) reusing the same core.
 
 ### Pillar B — AI co-host for large meetings (scale one host to lakhs)
