@@ -2,8 +2,8 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 
 /**
- * Provider-agnostic LLM access. One interface, two providers (plan §6):
- *   AI_PROVIDER = anthropic (default) | openai
+ * Provider-agnostic LLM access. One interface, three providers (plan §6):
+ *   AI_PROVIDER = anthropic (default) | openai | gemini
  *   AI_API_KEY  = provider key
  *   AI_MODEL    = optional model override
  *   AI_BASE_URL = optional endpoint override (used by tests to run a mock)
@@ -30,9 +30,14 @@ export class LlmService {
   async complete(system: string, user: string, maxTokens = 1024): Promise<string> {
     this.assertConfigured();
     const provider = this.config.get<string>('AI_PROVIDER') ?? 'anthropic';
-    return provider === 'openai'
-      ? this.openai(system, user, maxTokens)
-      : this.anthropic(system, user, maxTokens);
+    switch (provider) {
+      case 'openai':
+        return this.openai(system, user, maxTokens);
+      case 'gemini':
+        return this.gemini(system, user, maxTokens);
+      default:
+        return this.anthropic(system, user, maxTokens);
+    }
   }
 
   /**
@@ -80,6 +85,36 @@ export class LlmService {
     }
     const data = (await res.json()) as { content: Array<{ type: string; text?: string }> };
     return data.content?.find((c) => c.type === 'text')?.text ?? '';
+  }
+
+  private async gemini(system: string, user: string, maxTokens: number): Promise<string> {
+    const baseUrl =
+      this.config.get<string>('AI_BASE_URL') ?? 'https://generativelanguage.googleapis.com';
+    const model = this.config.get<string>('AI_MODEL') ?? 'gemini-2.5-flash';
+    const key = this.config.getOrThrow<string>('AI_API_KEY');
+    const res = await fetch(
+      `${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: { maxOutputTokens: maxTokens },
+        }),
+      },
+    );
+    if (!res.ok) {
+      const body = await res.text();
+      this.logger.error(`Gemini error ${res.status}: ${body.slice(0, 300)}`);
+      throw new ServiceUnavailableException('AI provider request failed');
+    }
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    return (
+      data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+    );
   }
 
   private async openai(system: string, user: string, maxTokens: number): Promise<string> {
