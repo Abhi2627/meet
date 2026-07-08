@@ -14,6 +14,7 @@ import { api, hostKeys, JoinInfo } from '../api';
 import ChatPanel from '../components/ChatPanel';
 import ParticipantsPanel from '../components/ParticipantsPanel';
 import CaptionsOverlay from '../components/CaptionsOverlay';
+import AiPanel from '../components/AiPanel';
 import { useLobbyGuest, useLobbyHost } from '../hooks/useLobby';
 import { useCaptions } from '../hooks/useCaptions';
 
@@ -32,7 +33,7 @@ function Stage() {
   );
 }
 
-type SidePanel = 'chat' | 'people' | null;
+type SidePanel = 'chat' | 'people' | 'ai' | null;
 
 export default function RoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -51,6 +52,7 @@ export default function RoomPage() {
   const [ccOn, setCcOn] = useState(false);
   const [recording, setRecording] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [joinedAt] = useState(() => new Date().toISOString());
 
   const hostKey = roomId ? hostKeys.get(roomId) : undefined;
 
@@ -182,6 +184,9 @@ export default function RoomPage() {
                 {recording ? 'Stop rec' : 'Record'}
               </button>
             )}
+            <button className={panel === 'ai' ? 'active' : ''} onClick={() => setPanel(panel === 'ai' ? null : 'ai')}>
+              AI
+            </button>
             <button className={panel === 'chat' ? 'active' : ''} onClick={() => setPanel(panel === 'chat' ? null : 'chat')}>
               Chat
             </button>
@@ -199,7 +204,7 @@ export default function RoomPage() {
 
         {panel && (
           <aside className="room-side">
-            {panel === 'chat' ? (
+            {panel === 'chat' && (
               <ChatPanel
                 room={roomId}
                 identity={join.identity}
@@ -207,13 +212,24 @@ export default function RoomPage() {
                 hostKey={hostKey}
                 isHost={!!isHost}
               />
-            ) : (
+            )}
+            {panel === 'people' && (
               <ParticipantsPanel
                 room={roomId}
                 hostKey={hostKey}
                 isHost={!!isHost}
                 selfIdentity={join.identity}
                 lobby={isHost ? lobby : undefined}
+              />
+            )}
+            {panel === 'ai' && (
+              <AiPanel
+                room={roomId}
+                identity={join.identity}
+                name={displayName}
+                hostKey={hostKey}
+                isHost={!!isHost}
+                joinedAt={joinedAt}
               />
             )}
           </aside>

@@ -58,6 +58,22 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         created_at   TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE INDEX IF NOT EXISTS idx_transcripts_room ON transcripts(room, created_at);
+
+      CREATE TABLE IF NOT EXISTS questions (
+        id            TEXT PRIMARY KEY,
+        room          TEXT NOT NULL,
+        asker_id      TEXT NOT NULL,
+        asker_name    TEXT NOT NULL,
+        text          TEXT NOT NULL,
+        status        TEXT NOT NULL DEFAULT 'open',
+        answer        TEXT,
+        answer_source TEXT,
+        duplicate_of  TEXT,
+        ask_count     INTEGER NOT NULL DEFAULT 1,
+        created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+        answered_at   TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_questions_room ON questions(room, created_at);
     `);
 
     // Additive migrations for existing databases
