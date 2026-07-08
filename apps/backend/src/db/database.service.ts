@@ -77,10 +77,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     `);
 
     // Additive migrations for existing databases
-    try {
-      this._db.exec('ALTER TABLE rooms ADD COLUMN waiting_room INTEGER NOT NULL DEFAULT 1');
-    } catch {
-      /* column already exists */
+    const alters = [
+      'ALTER TABLE rooms ADD COLUMN waiting_room INTEGER NOT NULL DEFAULT 1',
+      'ALTER TABLE rooms ADD COLUMN topic TEXT',
+      "ALTER TABLE rooms ADD COLUMN agenda TEXT NOT NULL DEFAULT '[]'",
+      'ALTER TABLE rooms ADD COLUMN duration_minutes INTEGER',
+    ];
+    for (const sql of alters) {
+      try {
+        this._db.exec(sql);
+      } catch {
+        /* column already exists */
+      }
     }
   }
 }

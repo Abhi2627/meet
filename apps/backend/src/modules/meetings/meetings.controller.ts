@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { MeetingsService, JoinInfo } from './meetings.service';
 
 const SAFE = /^[\w-]{1,64}$/;
@@ -26,10 +26,22 @@ class HostActionDto {
 export class MeetingsController {
   constructor(private readonly meetings: MeetingsService) {}
 
-  /** POST /api/meetings — create a room; response includes the creator's hostKey */
+  /** POST /api/meetings — create a room (optional topic/agenda/duration); response includes the creator's hostKey */
   @Post()
-  createRoom() {
-    return this.meetings.createRoom();
+  createRoom(
+    @Body() body?: { topic?: string; agenda?: string[]; durationMinutes?: number },
+  ) {
+    if (body?.agenda && !Array.isArray(body.agenda)) {
+      throw new BadRequestException('agenda must be an array of strings');
+    }
+    return this.meetings.createRoom(body);
+  }
+
+  /** GET /api/meetings/:room/info — topic/agenda/duration for participants */
+  @Get(':room/info')
+  info(@Param('room') room: string) {
+    assertSafe(room, 'room');
+    return this.meetings.roomInfo(room);
   }
 
   /** POST /api/meetings/join — LiveKit token; valid hostKey ⇒ host role */

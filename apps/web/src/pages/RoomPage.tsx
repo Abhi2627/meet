@@ -10,7 +10,7 @@ import {
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import '@livekit/components-styles';
-import { api, hostKeys, JoinInfo } from '../api';
+import { api, hostKeys, JoinInfo, RoomInfo } from '../api';
 import ChatPanel from '../components/ChatPanel';
 import ParticipantsPanel from '../components/ParticipantsPanel';
 import CaptionsOverlay from '../components/CaptionsOverlay';
@@ -53,6 +53,8 @@ export default function RoomPage() {
   const [recording, setRecording] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [joinedAt] = useState(() => new Date().toISOString());
+  const [info, setInfo] = useState<RoomInfo | null>(null);
+  const [, forceTick] = useState(0);
 
   const hostKey = roomId ? hostKeys.get(roomId) : undefined;
 
@@ -96,7 +98,20 @@ export default function RoomPage() {
     identity,
     displayName,
     !!join && ccOn,
+    (e) => flash(`${e.name} was flagged (${e.reason})${e.muted ? ' and muted' : ''} — host can unmute in People`),
+    (reason) => flash(`Please keep it respectful (${reason}) — repeated violations will mute you`),
   );
+
+  // Room info (topic/agenda/planned duration) + a minute tick for the timer chip
+  useEffect(() => {
+    if (!join || !roomId) return;
+    api.roomInfo(roomId).then(setInfo).catch(() => undefined);
+    const t = setInterval(() => forceTick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, [join, roomId]);
+
+  const elapsedMin = info ? Math.max(0, Math.round((Date.now() - Date.parse(info.createdAt)) / 60_000)) : 0;
+  const overTime = !!info?.durationMinutes && elapsedMin > info.durationMinutes;
 
   function flash(msg: string) {
     setToast(msg);
@@ -170,6 +185,12 @@ export default function RoomPage() {
           <div className="room-topbar">
             <span className="room-code">{roomId}</span>
             {isHost && <span className="p-badge">host</span>}
+            {info?.topic && <span className="room-topic" title={info.topic}>{info.topic}</span>}
+            {isHost && info && (
+              <span className={`time-chip ${overTime ? 'over' : ''}`}>
+                {elapsedMin}m{info.durationMinutes ? ` / ${info.durationMinutes}m` : ''}
+              </span>
+            )}
             {recording && <span className="rec-dot">● REC</span>}
             <span className="spacer" />
             <button
@@ -230,6 +251,7 @@ export default function RoomPage() {
                 hostKey={hostKey}
                 isHost={!!isHost}
                 joinedAt={joinedAt}
+                agenda={info?.agenda ?? []}
               />
             )}
           </aside>

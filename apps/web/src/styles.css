@@ -177,6 +177,46 @@ button:disabled { opacity: 0.6; cursor: default; }
 .qa-answer strong { color: #8ab4f8; }
 .qa-answer.from-host strong { color: #81c995; }
 
+/* ---------- Governance / agenda ---------- */
+.gov-section { padding: 10px 14px; border-bottom: 1px solid #23262c; }
+.gov-report { margin-top: 10px; }
+.gov-rec {
+  display: inline-block; font-size: 0.75rem; font-weight: 700;
+  padding: 2px 10px; border-radius: 10px; background: #23262c; color: #9aa0a6;
+}
+.gov-rec.r-on_track { background: #2d4a2f; color: #81c995; }
+.gov-rec.r-wrap_up { background: #4a3a2d; color: #f2b880; }
+.gov-rec.r-extend { background: #1d3557; color: #8ab4f8; }
+.gov-rec.r-refocus { background: #4a2d2d; color: #f28b82; }
+.gov-note { margin: 8px 0; font-size: 0.85rem; line-height: 1.4; color: #d5d8dc; }
+.gov-agenda { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
+.gov-agenda li { padding: 3px 0; color: #9aa0a6; }
+.gov-agenda li.a-done { color: #81c995; }
+.gov-agenda li.a-in_progress { color: #8ab4f8; }
+.a-icon { display: inline-block; width: 16px; }
+
+.room-topic {
+  color: #9aa0a6; font-size: 0.85rem; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.time-chip {
+  font-family: ui-monospace, monospace; font-size: 0.8rem;
+  padding: 2px 10px; border-radius: 10px; background: #23262c; color: #9aa0a6;
+}
+.time-chip.over { background: #4a2d2d; color: #f28b82; font-weight: 700; }
+
+.setup-box { display: flex; flex-direction: column; gap: 10px; background: #14171c; border-radius: 10px; padding: 12px; }
+.setup-box textarea {
+  padding: 10px 12px; border-radius: 8px; border: 1px solid #3c4043;
+  background: #1b1e24; color: #e8eaed; font-size: 0.95rem; font-family: inherit; resize: vertical;
+}
+.setup-hint { margin: 0; font-size: 0.75rem; color: #5f6368; }
+.link-btn {
+  background: none; color: #8ab4f8; font-size: 0.85rem; font-weight: 500;
+  text-align: left; padding: 0;
+}
+.link-btn:hover { background: none; text-decoration: underline; }
+
 /* ---------- Misc ---------- */
 .rec-dot { color: #f28b82; font-size: 0.8rem; font-weight: 700; animation: pulse 1.6s infinite; }
 .toast {

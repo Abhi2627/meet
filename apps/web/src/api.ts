@@ -22,8 +22,32 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   return res.json();
 }
 
+export interface RoomInfo {
+  topic: string | null;
+  agenda: string[];
+  durationMinutes: number | null;
+  createdAt: string;
+}
+
+export interface GovernanceReport {
+  onTopic: boolean;
+  note: string;
+  agendaStatus: Array<{ item: string; status: 'done' | 'in_progress' | 'not_started' }>;
+  recommendation: 'on_track' | 'wrap_up' | 'extend' | 'refocus';
+  elapsedMinutes: number;
+  plannedMinutes: number | null;
+}
+
 export const api = {
-  createRoom: () => post<{ room: string; hostKey: string }>('/api/meetings'),
+  createRoom: (setup?: { topic?: string; agenda?: string[]; durationMinutes?: number }) =>
+    post<{ room: string; hostKey: string }>('/api/meetings', setup),
+  roomInfo: async (room: string): Promise<RoomInfo> => {
+    const res = await fetch(`/api/meetings/${room}/info`);
+    if (!res.ok) throw new Error('room info failed');
+    return res.json();
+  },
+  governance: (room: string, hostKey: string) =>
+    post<GovernanceReport>(`/api/ai/${room}/governance`, { hostKey }),
   join: (room: string, identity: string, name?: string, hostKey?: string) =>
     post<JoinInfo>('/api/meetings/join', { room, identity, name, hostKey }),
   mute: (room: string, hostKey: string, identity: string, muted: boolean) =>

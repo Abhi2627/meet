@@ -33,19 +33,38 @@ function getRecognizer(): SpeechRecognitionLike | null {
  * Later: server-side STT (Deepgram/Whisper) replaces the browser recognizer
  * without changing the socket contract.
  */
-export function useCaptions(room: string, identity: string, name: string, enabled: boolean) {
+export interface ModerationEvent {
+  identity: string;
+  name: string;
+  reason: string;
+  severity: 'moderate' | 'severe';
+  muted: boolean;
+}
+
+export function useCaptions(
+  room: string,
+  identity: string,
+  name: string,
+  enabled: boolean,
+  onModeration?: (e: ModerationEvent) => void,
+  onWarning?: (reason: string) => void,
+) {
   const [captions, setCaptions] = useState<Map<string, LiveCaption>>(new Map());
   const [supported, setSupported] = useState(true);
   const socketRef = useRef<Socket | null>(null);
+  const modRef = useRef(onModeration);
+  const warnRef = useRef(onWarning);
+  modRef.current = onModeration;
+  warnRef.current = onWarning;
 
-  // Receive everyone's captions
+  // Always connected while in the room: captions display is gated by `enabled`,
+  // but moderation events must reach everyone regardless of CC state.
   useEffect(() => {
-    if (!enabled) {
-      setCaptions(new Map());
-      return;
-    }
     const socket = io('/captions', { auth: { room, identity, name } });
     socketRef.current = socket;
+
+    socket.on('moderation:action', (e: ModerationEvent) => modRef.current?.(e));
+    socket.on('moderation:warning', (e: { reason: string }) => warnRef.current?.(e.reason));
 
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     socket.on('caption:live', (c: LiveCaption) => {
@@ -69,7 +88,12 @@ export function useCaptions(room: string, identity: string, name: string, enable
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [room, identity, name, enabled]);
+  }, [room, identity, name]);
+
+  // Clear stale caption bubbles when CC is toggled off
+  useEffect(() => {
+    if (!enabled) setCaptions(new Map());
+  }, [enabled]);
 
   // Transcribe own speech
   useEffect(() => {

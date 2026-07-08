@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQa, Question } from '../hooks/useQa';
+import { api, GovernanceReport } from '../api';
 
 interface Props {
   room: string;
@@ -8,7 +9,17 @@ interface Props {
   hostKey?: string;
   isHost: boolean;
   joinedAt: string; // ISO — "catch me up" summarizes from here
+  agenda: string[];
 }
+
+const REC_LABEL: Record<GovernanceReport['recommendation'], string> = {
+  on_track: 'On track',
+  wrap_up: 'Consider wrapping up',
+  extend: 'Worth extending',
+  refocus: 'Discussion has drifted — refocus',
+};
+
+const AGENDA_ICON = { done: '✓', in_progress: '›', not_started: '○' } as const;
 
 async function fetchSummary(room: string, since?: string): Promise<string> {
   const res = await fetch(`/api/ai/${room}/summary`, {
@@ -29,7 +40,7 @@ const STATUS_LABEL: Record<Question['status'], string> = {
   duplicate: 'Duplicate',
 };
 
-export default function AiPanel({ room, identity, name, hostKey, isHost, joinedAt }: Props) {
+export default function AiPanel({ room, identity, name, hostKey, isHost, joinedAt, agenda }: Props) {
   const { questions, ask, hostAnswer } = useQa(room, identity, name, hostKey);
   const [draft, setDraft] = useState('');
   const [summary, setSummary] = useState<string | null>(null);
@@ -37,6 +48,9 @@ export default function AiPanel({ room, identity, name, hostKey, isHost, joinedA
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
   const [hostDraft, setHostDraft] = useState('');
+  const [gov, setGov] = useState<GovernanceReport | null>(null);
+  const [govBusy, setGovBusy] = useState(false);
+  const [govError, setGovError] = useState<string | null>(null);
 
   const visible = useMemo(() => questions.filter((q) => q.status !== 'duplicate'), [questions]);
   const byId = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
@@ -68,9 +82,46 @@ export default function AiPanel({ room, identity, name, hostKey, isHost, joinedA
     setHostDraft('');
   }
 
+  async function checkProgress() {
+    if (!hostKey) return;
+    setGovBusy(true);
+    setGovError(null);
+    try {
+      setGov(await api.governance(room, hostKey));
+    } catch (e) {
+      setGovError((e as Error).message);
+    } finally {
+      setGovBusy(false);
+    }
+  }
+
   return (
     <div className="ai-panel">
       <div className="panel-title">AI co-host</div>
+
+      {isHost && agenda.length > 0 && (
+        <div className="gov-section">
+          <div className="ai-actions">
+            <button disabled={govBusy} onClick={checkProgress}>
+              {govBusy ? 'Checking…' : 'Check agenda progress'}
+            </button>
+          </div>
+          {govError && <p className="error">{govError}</p>}
+          {gov && (
+            <div className="gov-report">
+              <div className={`gov-rec r-${gov.recommendation}`}>{REC_LABEL[gov.recommendation]}</div>
+              <div className="gov-note">{gov.note}</div>
+              <ul className="gov-agenda">
+                {gov.agendaStatus.map((a, i) => (
+                  <li key={i} className={`a-${a.status}`}>
+                    <span className="a-icon">{AGENDA_ICON[a.status]}</span> {a.item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="ai-summary">
         <div className="ai-actions">

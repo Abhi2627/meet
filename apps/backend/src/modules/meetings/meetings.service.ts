@@ -55,13 +55,54 @@ export class MeetingsService {
   }
 
   /** Create a meeting room. The creator receives a hostKey — keep it client-side, it authorizes host actions. */
-  createRoom(): { room: string; hostKey: string } {
+  createRoom(setup?: {
+    topic?: string;
+    agenda?: string[];
+    durationMinutes?: number;
+  }): { room: string; hostKey: string } {
     const room = `meet-${randomUUID().slice(0, 8)}`;
     const hostKey = randomUUID();
+    const agenda = (setup?.agenda ?? [])
+      .map((a) => String(a).trim())
+      .filter(Boolean)
+      .slice(0, 20);
     this.database.db
-      .prepare('INSERT INTO rooms (room, host_key) VALUES (?, ?)')
-      .run(room, hostKey);
+      .prepare(
+        `INSERT INTO rooms (room, host_key, topic, agenda, duration_minutes, created_at)
+         VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+      )
+      .run(
+        room,
+        hostKey,
+        setup?.topic?.trim().slice(0, 200) || null,
+        JSON.stringify(agenda),
+        setup?.durationMinutes && setup.durationMinutes > 0
+          ? Math.min(setup.durationMinutes, 24 * 60)
+          : null,
+      );
     return { room, hostKey };
+  }
+
+  /** Public room info — topic/agenda/planned duration, visible to all participants. */
+  roomInfo(room: string) {
+    const row = this.database.db
+      .prepare('SELECT topic, agenda, duration_minutes, created_at FROM rooms WHERE room = ?')
+      .get(room) as
+      | { topic: string | null; agenda: string; duration_minutes: number | null; created_at: string }
+      | undefined;
+    if (!row) throw new NotFoundException('room not found');
+    let agenda: string[] = [];
+    try {
+      agenda = JSON.parse(row.agenda);
+    } catch {
+      /* keep [] */
+    }
+    return {
+      topic: row.topic,
+      agenda,
+      durationMinutes: row.duration_minutes,
+      createdAt: row.created_at,
+    };
   }
 
   isHost(room: string, hostKey?: string | null): boolean {
@@ -137,12 +178,17 @@ export class MeetingsService {
   /** Server-enforced mute: revoke (or restore) publish permission. */
   async setParticipantMuted(room: string, hostKey: string, identity: string, muted: boolean) {
     this.assertHost(room, hostKey);
+    await this.muteInternal(room, identity, muted);
+    return { ok: true, identity, muted };
+  }
+
+  /** Internal mute path for trusted server-side callers (moderation). */
+  async muteInternal(room: string, identity: string, muted: boolean) {
     await this.rooms().updateParticipant(room, identity, undefined, {
       canPublish: !muted,
       canSubscribe: true,
       canPublishData: true,
     });
-    return { ok: true, identity, muted };
   }
 
   /** Remove a participant from the room. */
