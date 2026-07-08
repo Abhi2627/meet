@@ -151,6 +151,14 @@ export default function RoomPage() {
       connect
       video
       audio
+      options={{
+        // Receiver-side resilience: subscribe to the highest simulcast layer
+        // the current connection can sustain; degrade resolution before freezing.
+        adaptiveStream: true,
+        // Sender-side: pause publishing layers nobody is consuming.
+        dynacast: true,
+        publishDefaults: { simulcast: true },
+      }}
       onDisconnected={() => navigate('/')}
       data-lk-theme="default"
       style={{ height: '100vh' }}
