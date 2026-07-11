@@ -5,6 +5,7 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CaptionsModule } from './modules/captions/captions.module';
 import { AiModule } from './modules/ai/ai.module';
+import { InterviewsModule } from './modules/interviews/interviews.module';
 import { HealthController } from './health.controller';
 
 /**
@@ -19,6 +20,7 @@ import { HealthController } from './health.controller';
     ChatModule,
     CaptionsModule,
     AiModule,
+    InterviewsModule,
   ],
   controllers: [HealthController],
 })

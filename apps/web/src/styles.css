@@ -217,6 +217,37 @@ button:disabled { opacity: 0.6; cursor: default; }
 }
 .link-btn:hover { background: none; text-decoration: underline; }
 
+/* ---------- Interviews ---------- */
+.home.wide { max-width: 640px; }
+.interview-room {
+  max-width: 760px; margin: 0 auto; padding: 24px;
+  display: flex; flex-direction: column; gap: 18px; min-height: 100vh;
+}
+.iv-header { display: flex; align-items: center; gap: 12px; }
+.iv-cam {
+  margin-left: auto; width: 120px; border-radius: 10px; background: #14171c;
+  border: 1px solid #23262c;
+}
+.iv-question {
+  font-size: 1.35rem; line-height: 1.45; font-weight: 600;
+  background: #14171c; border-radius: 12px; padding: 22px;
+  border-left: 4px solid #4c8bf5; min-height: 60px;
+}
+.iv-thinking { color: #9aa0a6; font-weight: 400; font-size: 1rem; }
+.iv-answer { display: flex; flex-direction: column; gap: 10px; }
+.iv-answer textarea {
+  padding: 14px; border-radius: 10px; border: 1px solid #3c4043;
+  background: #1b1e24; color: #e8eaed; font-size: 1rem; font-family: inherit;
+  line-height: 1.5; resize: vertical;
+}
+.iv-controls { display: flex; gap: 10px; }
+.iv-controls button.active { background: #b3261e; }
+.score-bar {
+  height: 6px; background: #23262c; border-radius: 3px; overflow: hidden;
+}
+.score-bar div { height: 100%; background: #4c8bf5; border-radius: 3px; }
+.report h2 { color: #e8eaed; }
+
 /* ---------- Misc ---------- */
 .rec-dot { color: #f28b82; font-size: 0.8rem; font-weight: 700; animation: pulse 1.6s infinite; }
 .toast {

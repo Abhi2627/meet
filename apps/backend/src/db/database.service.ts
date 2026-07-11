@@ -74,6 +74,44 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         answered_at   TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_questions_room ON questions(room, created_at);
+
+      CREATE TABLE IF NOT EXISTS interviews (
+        id              TEXT PRIMARY KEY,
+        room            TEXT NOT NULL,
+        role_title      TEXT NOT NULL,
+        job_description TEXT,
+        rubric          TEXT NOT NULL DEFAULT '[]',
+        questions       TEXT NOT NULL DEFAULT '[]',
+        candidate_name  TEXT,
+        recruiter_key   TEXT NOT NULL,
+        status          TEXT NOT NULL DEFAULT 'created',
+        report          TEXT,
+        created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+        started_at      TEXT,
+        completed_at    TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS interview_turns (
+        id              TEXT PRIMARY KEY,
+        interview_id    TEXT NOT NULL,
+        turn_index      INTEGER NOT NULL,
+        question        TEXT NOT NULL,
+        is_follow_up    INTEGER NOT NULL DEFAULT 0,
+        answer          TEXT,
+        question_at     TEXT NOT NULL,
+        first_speech_at TEXT,
+        answered_at     TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_turns_interview ON interview_turns(interview_id, turn_index);
+
+      CREATE TABLE IF NOT EXISTS integrity_events (
+        id           TEXT PRIMARY KEY,
+        interview_id TEXT NOT NULL,
+        type         TEXT NOT NULL,
+        detail       TEXT,
+        created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_integrity_interview ON integrity_events(interview_id, created_at);
     `);
 
     // Additive migrations for existing databases
@@ -82,6 +120,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       'ALTER TABLE rooms ADD COLUMN topic TEXT',
       "ALTER TABLE rooms ADD COLUMN agenda TEXT NOT NULL DEFAULT '[]'",
       'ALTER TABLE rooms ADD COLUMN duration_minutes INTEGER',
+      // Interview link auth: the candidate URL carries this key
+      "ALTER TABLE interviews ADD COLUMN candidate_key TEXT NOT NULL DEFAULT ''",
     ];
     for (const sql of alters) {
       try {
