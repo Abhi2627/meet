@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQa, Question } from '../hooks/useQa';
-import { api, GovernanceReport } from '../api';
+import { api, GovernanceReport, ParticipantEngagement } from '../api';
 
 interface Props {
   room: string;
@@ -51,6 +51,9 @@ export default function AiPanel({ room, identity, name, hostKey, isHost, joinedA
   const [gov, setGov] = useState<GovernanceReport | null>(null);
   const [govBusy, setGovBusy] = useState(false);
   const [govError, setGovError] = useState<string | null>(null);
+  const [eng, setEng] = useState<ParticipantEngagement[] | null>(null);
+  const [engReport, setEngReport] = useState<string | null>(null);
+  const [engBusy, setEngBusy] = useState(false);
 
   const visible = useMemo(() => questions.filter((q) => q.status !== 'duplicate'), [questions]);
   const byId = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
@@ -95,9 +98,55 @@ export default function AiPanel({ room, identity, name, hostKey, isHost, joinedA
     }
   }
 
+  async function loadEngagement(withReport: boolean) {
+    if (!hostKey) return;
+    setEngBusy(true);
+    try {
+      if (withReport) {
+        const r = await api.meetingReport(room, hostKey);
+        setEng(r.engagement);
+        setEngReport(r.report);
+      } else {
+        const r = await api.engagement(room, hostKey);
+        setEng(r.participants);
+      }
+    } catch (e) {
+      setEngReport((e as Error).message);
+    } finally {
+      setEngBusy(false);
+    }
+  }
+
   return (
     <div className="ai-panel">
       <div className="panel-title">AI co-host</div>
+
+      {isHost && (
+        <div className="gov-section">
+          <div className="ai-actions">
+            <button disabled={engBusy} onClick={() => loadEngagement(false)}>
+              {engBusy ? 'Working…' : 'Engagement'}
+            </button>
+            <button disabled={engBusy} onClick={() => loadEngagement(true)}>
+              Meeting report
+            </button>
+          </div>
+          {eng && (
+            <div className="eng-table">
+              {eng.map((p) => (
+                <div key={p.identity} className="eng-row">
+                  <span className="p-name" title={p.identity}>{p.name}</span>
+                  <span className="eng-stats">
+                    {p.minutesPresent}m · {p.spokenWords}w · {p.chatMessages}💬 · {p.questionsAsked}?
+                  </span>
+                  <span className="eng-score"><span style={{ width: `${p.engagementScore}%` }} /></span>
+                </div>
+              ))}
+            </div>
+          )}
+          {engReport && <div className="ai-summary-text">{engReport}</div>}
+        </div>
+      )}
 
       {isHost && agenda.length > 0 && (
         <div className="gov-section">

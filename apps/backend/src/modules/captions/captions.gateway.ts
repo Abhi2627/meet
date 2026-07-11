@@ -2,6 +2,7 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -22,7 +23,7 @@ const MAX_TEXT = 1000;
  * calls `caption:final` — the room-facing contract stays identical.
  */
 @WebSocketGateway({ namespace: '/captions', cors: { origin: true } })
-export class CaptionsGateway implements OnGatewayConnection {
+export class CaptionsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
 
@@ -44,6 +45,12 @@ export class CaptionsGateway implements OnGatewayConnection {
     socket.data.identity = identity;
     socket.data.name = (name ?? identity).slice(0, 64);
     socket.join(room);
+    // This socket is always-on while in the room → it doubles as presence tracking
+    socket.data.attendanceId = this.captions.recordJoin(room, identity, socket.data.name);
+  }
+
+  handleDisconnect(socket: Socket) {
+    if (socket.data.attendanceId) this.captions.recordLeave(socket.data.attendanceId);
   }
 
   /** Interim caption — display only, not persisted. */
@@ -76,8 +83,16 @@ export class CaptionsGateway implements OnGatewayConnection {
       final: true,
     });
 
-    // Content safety: check the spoken text; act within seconds, host-reversible.
-    const verdict = this.moderation.check(text);
+    // Content safety, two tiers: cheap tripwire, then contextual confirmation
+    // (clinical/educational usage is downgraded to benign — see ModerationService).
+    let verdict = this.moderation.check(text);
+    if (verdict.flagged) {
+      const context = this.captions
+        .transcript(room, 8)
+        .map((s) => `${s.speakerName}: ${s.text}`)
+        .join('\n');
+      verdict = await this.moderation.confirm(verdict, text, context);
+    }
     if (verdict.flagged && verdict.severity !== 'none') {
       if (this.moderation.shouldAct(room, identity, verdict.severity)) {
         let muted = false;

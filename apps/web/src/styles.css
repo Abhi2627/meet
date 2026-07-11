@@ -217,6 +217,16 @@ button:disabled { opacity: 0.6; cursor: default; }
 }
 .link-btn:hover { background: none; text-decoration: underline; }
 
+/* ---------- Engagement ---------- */
+.eng-table { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.eng-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+.eng-row .p-name { flex: 0 0 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eng-stats { color: #9aa0a6; flex: 1; white-space: nowrap; }
+.eng-score {
+  flex: 0 0 60px; height: 6px; background: #23262c; border-radius: 3px; overflow: hidden;
+}
+.eng-score span { display: block; height: 100%; background: #4c8bf5; border-radius: 3px; }
+
 /* ---------- Interviews ---------- */
 .home.wide { max-width: 640px; }
 .interview-room {

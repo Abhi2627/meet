@@ -37,6 +37,25 @@ export class CaptionsService {
     };
   }
 
+  recordJoin(room: string, identity: string, name: string): string {
+    const id = randomUUID();
+    this.database.db
+      .prepare(
+        `INSERT INTO attendance (id, room, identity, name, joined_at)
+         VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+      )
+      .run(id, room, identity, name);
+    return id;
+  }
+
+  recordLeave(attendanceId: string) {
+    this.database.db
+      .prepare(
+        `UPDATE attendance SET left_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND left_at IS NULL`,
+      )
+      .run(attendanceId);
+  }
+
   transcript(room: string, limit = 1000): TranscriptSegment[] {
     const rows = this.database.db
       .prepare(

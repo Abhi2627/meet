@@ -112,6 +112,16 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         created_at   TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE INDEX IF NOT EXISTS idx_integrity_interview ON integrity_events(interview_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS attendance (
+        id        TEXT PRIMARY KEY,
+        room      TEXT NOT NULL,
+        identity  TEXT NOT NULL,
+        name      TEXT NOT NULL,
+        joined_at TEXT NOT NULL,
+        left_at   TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_attendance_room ON attendance(room, joined_at);
     `);
 
     // Additive migrations for existing databases

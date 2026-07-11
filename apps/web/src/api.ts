@@ -29,6 +29,18 @@ export interface RoomInfo {
   createdAt: string;
 }
 
+export interface ParticipantEngagement {
+  identity: string;
+  name: string;
+  minutesPresent: number;
+  sessions: number;
+  spokenSegments: number;
+  spokenWords: number;
+  chatMessages: number;
+  questionsAsked: number;
+  engagementScore: number;
+}
+
 export interface GovernanceReport {
   onTopic: boolean;
   note: string;
@@ -48,6 +60,10 @@ export const api = {
   },
   governance: (room: string, hostKey: string) =>
     post<GovernanceReport>(`/api/ai/${room}/governance`, { hostKey }),
+  engagement: (room: string, hostKey: string) =>
+    post<{ participants: ParticipantEngagement[] }>(`/api/analytics/${room}/engagement`, { hostKey }),
+  meetingReport: (room: string, hostKey: string) =>
+    post<{ report: string; engagement: ParticipantEngagement[] }>(`/api/analytics/${room}/report`, { hostKey }),
   join: (room: string, identity: string, name?: string, hostKey?: string) =>
     post<JoinInfo>('/api/meetings/join', { room, identity, name, hostKey }),
   mute: (room: string, hostKey: string, identity: string, muted: boolean) =>
