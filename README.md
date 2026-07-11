@@ -39,26 +39,45 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - `npm run build` — production builds
 - `npm run typecheck` — TS checks across workspaces
 
-## Features (Phase 1)
+## Features
 
-- Multi-party video/audio, screen share, custom room UI
+**Core conferencing (Phase 1)**
+- Multi-party video/audio, screen share, custom room UI, adaptive streaming (simulcast/dynacast) for lossy networks
 - **Chat**: persistent, edit/delete own messages, host moderation delete, reply-to, history for late joiners
 - **Host controls**: server-enforced mute (revokes publish permission), remove participant
 - **Waiting room**: on by default; guests wait until admitted (People panel → Admit/Deny; toggleable)
-- **Live captions (CC)**: browser speech recognition per participant (Chrome/Safari; no API keys), broadcast to the room, finals persisted as the meeting transcript (`GET /api/captions/:room/transcript`) — this transcript store is what Phase 2 AI features read
-- **Recording**: host-only start/stop via LiveKit egress — requires the egress worker:
-  ```sh
-  # optional; recording only. Requires Docker + Redis. See https://docs.livekit.io/home/self-hosting/egress/
-  docker run --rm -e EGRESS_CONFIG_FILE=/egress.yaml -v $(pwd)/egress.yaml:/egress.yaml livekit/egress
-  ```
-  Without it, the Record button returns a clear "not configured" message; everything else works.
+- **Live captions (CC)**: browser speech recognition per participant (Chrome/Safari; no API keys), finals persisted as the meeting transcript — the store all AI features read
+- **Recording**: host start/stop via LiveKit egress (needs the egress worker container; clean "not configured" message without it)
 
-## Roadmap (short)
+**AI co-host (Phase 2 / 2.5)** — set `AI_PROVIDER` + `AI_API_KEY` in `apps/backend/.env` (anthropic / openai / gemini)
+- **Summarize meeting** and **Catch me up** (since you joined) — grounded strictly in the transcript
+- **Q&A at scale**: AI answers transcript-grounded questions instantly with a confidence gate, clusters duplicate questions (×N), escalates the rest to the host; questions are never lost
+- **Meeting-time governance**: optional topic/agenda/duration at creation; host-only elapsed/planned chip; "Check agenda progress" → per-item status, off-topic detection, wrap-up/extend/refocus recommendation (AI recommends, host decides)
+- **Speech content safety, two tiers**: profanity/threat tripwire, then LLM context confirmation (clinical/educational usage is NOT flagged — any language); strike-based server mute, private warning first, always host-reversible
+- **Engagement analytics** (interaction-based, no camera surveillance): per-participant minutes/speaking/chat/questions + composite score; post-meeting report with decisions, action items, and an honest decision-content efficiency estimate
 
-- **Phase 0** ✅ — working multi-party call
-- **Phase 1** ✅ — chat (delete/edit/reply), host controls, waiting room, captions/transcript, recording hooks
-- **Phase 2** — AI co-host: live summary, Q&A auto-answer, question clustering
-- **Phase 2.5** — agenda/time governance, real-time content safety
-- **Phase 3+** — AI hiring funnel (profile intel → proctored OA → AI interview), integrity engine
+**AI interviews (Phase 3, v1)** — `/interviews/new`
+- Recruiter sets role/JD/rubric/questions (or AI generates questions from the JD; same set per role for fairness)
+- Candidate link: AI asks via TTS + on-screen, voice or typed answers, adaptive follow-up probes
+- Integrity v1 (disclosed to candidate): tab/focus/paste beacons, thinking-time, flatline-timing detection — flags are review signals, never auto-reject
+- Rubric scoring with quoted evidence + advance/borderline/reject recommendation (`humanDecisionRequired` on every report); candidate receives instant constructive feedback
+
+## Status
+
+- **Phase 0** ✅ multi-party call · **Phase 1** ✅ core + chat + waiting room + captions · **Phase 2** ✅ AI co-host · **Phase 2.5** ✅ governance + speech safety (incl. contextual tier) · **Phase 3** ✅ interview engine v1 · **Analytics** ✅
+
+**Remaining (per docs/plan.md):**
+- Phase 4 — interview hardening: face/gaze/multiple-face detection (MediaPipe), per-candidate question seeding, typing biometrics, live coding round + execution sandbox, secondary-device witness
+- Hiring funnel Layers 1–2: GitHub/LinkedIn profile intelligence, live proctored OA, template-governed instant rejection notifications
+- Video content safety: client-side NSFW frame classifier (blank track in seconds)
+- Server-side STT (Deepgram/Whisper): complete transcripts regardless of CC toggle; multiplies caption quality + moderation coverage
+- Scale: HLS cascade for very large audiences, education/lecture mode UI, micro-quiz attention checks
+- Platform: auth/SSO, Postgres swap, admin console, billing/metering, API/webhooks for parent-app merge, load testing
+- Recording polish: egress docker-compose + recordings browser
+
+**Parked (deliberately):**
+- Real-time video super-resolution ("AI fixes bad networks") — not feasible in-browser; native-app phase
+- In-browser AI noise suppression — feasible, queued behind server STT
+- Personal/social calling mode — after professional launch
 
 See `docs/plan.md` for the full plan, architecture, and compliance notes.
