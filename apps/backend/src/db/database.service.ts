@@ -122,6 +122,35 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         left_at   TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_attendance_room ON attendance(room, joined_at);
+
+      CREATE TABLE IF NOT EXISTS assessments (
+        id               TEXT PRIMARY KEY,
+        role_title       TEXT NOT NULL,
+        recruiter_key    TEXT NOT NULL,
+        candidate_key    TEXT NOT NULL,
+        questions        TEXT NOT NULL,
+        duration_minutes INTEGER NOT NULL DEFAULT 30,
+        created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS assessment_attempts (
+        id             TEXT PRIMARY KEY,
+        assessment_id  TEXT NOT NULL,
+        attempt_key    TEXT NOT NULL,
+        candidate_name TEXT NOT NULL,
+        question_order TEXT NOT NULL,
+        answers        TEXT,
+        events         TEXT NOT NULL DEFAULT '[]',
+        score          REAL,
+        max_score      REAL,
+        section_scores TEXT,
+        status         TEXT NOT NULL DEFAULT 'in_progress',
+        feedback       TEXT,
+        started_at     TEXT NOT NULL,
+        deadline       TEXT NOT NULL,
+        completed_at   TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_attempts_assessment ON assessment_attempts(assessment_id, started_at);
     `);
 
     // Additive migrations for existing databases

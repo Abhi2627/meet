@@ -6,6 +6,9 @@ import RoomPage from './pages/RoomPage';
 import InterviewSetupPage from './pages/InterviewSetupPage';
 import InterviewPage from './pages/InterviewPage';
 import InterviewReportPage from './pages/InterviewReportPage';
+import AssessmentSetupPage from './pages/AssessmentSetupPage';
+import AssessmentPage from './pages/AssessmentPage';
+import AssessmentResultsPage from './pages/AssessmentResultsPage';
 import './styles.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -17,6 +20,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/interviews/new" element={<InterviewSetupPage />} />
         <Route path="/interview/:id" element={<InterviewPage />} />
         <Route path="/interviews/:id/report" element={<InterviewReportPage />} />
+        <Route path="/assessments/new" element={<AssessmentSetupPage />} />
+        <Route path="/assessment/:id" element={<AssessmentPage />} />
+        <Route path="/assessments/:id/results" element={<AssessmentResultsPage />} />
       </Routes>
     </BrowserRouter>
   </React.StrictMode>,
