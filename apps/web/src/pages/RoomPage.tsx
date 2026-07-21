@@ -8,7 +8,7 @@ import {
   RoomAudioRenderer,
   useTracks,
 } from '@livekit/components-react';
-import { Track } from 'livekit-client';
+import { AudioPresets, ScreenSharePresets, Track, VideoPresets } from 'livekit-client';
 import '@livekit/components-styles';
 import { api, hostKeys, JoinInfo, RoomInfo } from '../api';
 import ChatPanel from '../components/ChatPanel';
@@ -174,7 +174,26 @@ export default function RoomPage() {
         adaptiveStream: true,
         // Sender-side: pause publishing layers nobody is consuming.
         dynacast: true,
-        publishDefaults: { simulcast: true },
+        // Quality: capture at 1080p and publish high-bitrate layers; adaptive
+        // streaming still downgrades gracefully on weak connections.
+        videoCaptureDefaults: { resolution: VideoPresets.h1080.resolution },
+        // Browser-native audio enhancement (echo cancellation, noise
+        // suppression, auto gain) — free and effective for speech.
+        audioCaptureDefaults: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        publishDefaults: {
+          simulcast: true,
+          videoEncoding: VideoPresets.h1080.encoding,
+          screenShareEncoding: ScreenSharePresets.h1080fps30.encoding,
+          // 48kbps Opus (double the 24kbps speech default) + DTX silence
+          // suppression + RED redundancy for packet loss.
+          audioPreset: AudioPresets.music,
+          dtx: true,
+          red: true,
+        },
       }}
       onDisconnected={() => navigate('/')}
       data-lk-theme="default"
