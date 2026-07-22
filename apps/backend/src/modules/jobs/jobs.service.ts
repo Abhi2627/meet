@@ -9,6 +9,8 @@ import { DatabaseService } from '../../db/database.service';
 import { ProfileIntelService, ProfileLink } from './profile-intel.service';
 import { AssessmentsService } from '../assessments/assessments.service';
 import { InterviewsService } from '../interviews/interviews.service';
+import { MeetingsService } from '../meetings/meetings.service';
+import { LlmService } from '../ai/llm.service';
 
 export type Stage =
   | 'applied'
@@ -31,6 +33,8 @@ export class JobsService {
     private readonly profileIntel: ProfileIntelService,
     private readonly assessments: AssessmentsService,
     private readonly interviews: InterviewsService,
+    private readonly meetings: MeetingsService,
+    private readonly llm: LlmService,
   ) {}
 
   // ---------- Jobs ----------
@@ -86,7 +90,13 @@ export class JobsService {
   async apply(
     jobId: string,
     applyKey: string,
-    input: { name: string; email: string; links: Array<{ url: string }>; consent: boolean },
+    input: {
+      name: string;
+      email: string;
+      links: Array<{ url: string }>;
+      consent: boolean;
+      resumeText?: string;
+    },
   ) {
     const job = this.jobRow(jobId);
     if (job.apply_key !== applyKey) throw new ForbiddenException('invalid apply link');
@@ -105,16 +115,18 @@ export class JobsService {
       .slice(0, 10)
       .map((url) => ({ platform: this.profileIntel.detectPlatform(url), url }));
 
-    // Layer 1: profile intelligence (synchronous v1)
-    const report = await this.profileIntel.analyze(job.role_title, job.jd, links);
+    // Layer 1: profile intelligence — resume + links analyzed INSIDE the
+    // platform; the company only ever sees the evaluation, never the materials.
+    const resumeText = (input.resumeText ?? '').slice(0, 50_000);
+    const report = await this.profileIntel.analyze(job.role_title, job.jd, links, resumeText);
 
     const id = `app-${randomUUID().slice(0, 8)}`;
     const statusKey = randomUUID();
     this.database.db
       .prepare(
         `INSERT INTO job_applications
-           (id, job_id, status_key, name, email, links, consent, profile_report, stage, history, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'applied', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+           (id, job_id, status_key, name, email, links, consent, resume_text, profile_report, stage, history, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, 'applied', ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
       )
       .run(
         id,
@@ -123,6 +135,7 @@ export class JobsService {
         input.name.trim().slice(0, 100),
         input.email.trim().slice(0, 200),
         JSON.stringify(links),
+        resumeText || null,
         JSON.stringify(report),
         JSON.stringify([this.event('applied', 'application received; profile analysis completed')]),
       );
@@ -146,6 +159,7 @@ export class JobsService {
     const a = this.appRow(appId);
     if (a.status_key !== statusKey) throw new ForbiddenException('invalid status link');
     const job = this.jobRow(a.job_id);
+    const humanRound = a.human_round ? JSON.parse(a.human_round) : null;
     return {
       roleTitle: job.role_title,
       name: a.name,
@@ -153,6 +167,7 @@ export class JobsService {
       feedback: a.feedback,
       oaPath: a.oa_path,
       interviewPath: a.interview_path,
+      humanRoundRoom: humanRound?.room ?? null,
       appliedAt: a.created_at,
     };
   }
@@ -166,18 +181,28 @@ export class JobsService {
       .prepare('SELECT * FROM job_applications WHERE job_id = ? ORDER BY created_at')
       .all(jobId) as unknown as Array<Record<string, any>>;
 
+    // PRIVACY WALL: the company sees evaluations, never candidate materials.
+    // Contact details and links unlock only once a human advances the candidate
+    // to human rounds. Resume text is NEVER exposed through this endpoint.
     const apps = rows
-      .map((a) => ({
-        applicationId: a.id,
-        name: a.name,
-        email: a.email,
-        stage: a.stage as Stage,
-        links: JSON.parse(a.links),
-        profileReport: a.profile_report ? JSON.parse(a.profile_report) : null,
-        interviewId: a.interview_id ? JSON.parse(a.interview_id) : null,
-        history: JSON.parse(a.history),
-        appliedAt: a.created_at,
-      }))
+      .map((a) => {
+        const unlocked = a.stage === 'advanced';
+        const report = a.profile_report ? JSON.parse(a.profile_report) : null;
+        if (report && !unlocked) delete report.declaredUnverified; // contains raw links
+        return {
+          applicationId: a.id,
+          name: a.name,
+          email: unlocked ? a.email : null,
+          stage: a.stage as Stage,
+          links: unlocked ? JSON.parse(a.links) : [],
+          contactLocked: !unlocked,
+          profileReport: report,
+          interviewId: a.interview_id ? JSON.parse(a.interview_id) : null,
+          humanRound: a.human_round ? JSON.parse(a.human_round) : null,
+          history: JSON.parse(a.history),
+          appliedAt: a.created_at,
+        };
+      })
       .sort((x, y) => (y.profileReport?.fitScore ?? 0) - (x.profileReport?.fitScore ?? 0));
 
     return {
@@ -250,12 +275,84 @@ export class JobsService {
         return { ok: true, stage: 'rejected', feedback };
       }
       case 'advance': {
-        set({}, 'advanced', 'advanced to human rounds');
+        set({}, 'advanced', 'advanced to human rounds — contact details unlocked for recruiter');
         return { ok: true, stage: 'advanced' };
       }
       default:
         throw new BadRequestException('unknown action');
     }
+  }
+
+  /**
+   * Human round: a real meeting room on the platform, with the AI fairness
+   * observer active. Both sides are told the session is monitored — the
+   * observer watches the INTERVIEWER for bias/inappropriate questions and the
+   * candidate for unfair means. Transparency by design.
+   */
+  scheduleHumanRound(jobId: string, recruiterKey: string, appId: string) {
+    const job = this.jobRow(jobId);
+    if (job.recruiter_key !== recruiterKey) throw new ForbiddenException('recruiter key required');
+    const a = this.appRow(appId);
+    if (a.job_id !== jobId) throw new BadRequestException('application does not belong to this job');
+    if (a.stage !== 'advanced') {
+      throw new BadRequestException('advance the candidate before scheduling a human round');
+    }
+    const existing = a.human_round ? JSON.parse(a.human_round) : null;
+    if (existing?.room) return { ok: true, room: existing.room, hostKey: existing.recruiterHostKey };
+
+    const { room, hostKey } = this.meetings.createRoom({ topic: `Human round: ${job.role_title}` });
+    const history = JSON.parse(a.history) as unknown[];
+    history.push(this.event('advanced', `human round scheduled in room ${room} (fairness observer on)`));
+    this.database.db
+      .prepare('UPDATE job_applications SET human_round=?, history=? WHERE id=?')
+      .run(JSON.stringify({ room, recruiterHostKey: hostKey }), JSON.stringify(history), appId);
+    return { ok: true, room, hostKey };
+  }
+
+  /** Fairness report over the human round's transcript — both sides reviewed. */
+  async fairnessReport(jobId: string, recruiterKey: string, appId: string) {
+    const job = this.jobRow(jobId);
+    if (job.recruiter_key !== recruiterKey) throw new ForbiddenException('recruiter key required');
+    const a = this.appRow(appId);
+    const hr = a.human_round ? JSON.parse(a.human_round) : null;
+    if (!hr?.room) throw new BadRequestException('no human round scheduled');
+
+    const segments = this.database.db
+      .prepare('SELECT speaker_name, text FROM transcripts WHERE room = ? ORDER BY created_at')
+      .all(hr.room) as unknown as Array<{ speaker_name: string; text: string }>;
+    if (segments.length === 0) {
+      return {
+        report: null,
+        note: 'No transcript recorded for the human round yet — captions (CC) must be on during the session.',
+      };
+    }
+    let transcript = segments.map((s) => `${s.speaker_name}: ${s.text}`).join('\n');
+    if (transcript.length > 20_000) transcript = '…\n' + transcript.slice(-20_000);
+
+    const report = await this.llm.completeJson<{
+      interviewerFlags: string[];
+      candidateFlags: string[];
+      overall: 'fair' | 'concerns' | 'serious_concerns';
+      notes: string;
+    }>(
+      `You are a fairness observer reviewing a human interview transcript. Review BOTH sides:
+- interviewerFlags: bias or inappropriate questions (protected characteristics: age, religion, marital/family status, origin, health...), hostile or leading conduct, off-rubric personal probing. Quote the line.
+- candidateFlags: signs of unfair means (answers read verbatim, coached interruptions, third-party voice). Be conservative — only clear signals.
+- overall: fair | concerns | serious_concerns.
+- notes: 1-2 sentences for the hiring team.
+Empty arrays are the expected result for a normal interview.`,
+      `Role: ${job.role_title}\n\nTranscript:\n${transcript}\n\nReturn {"interviewerFlags": [...], "candidateFlags": [...], "overall": "...", "notes": "..."}.`,
+      { interviewerFlags: [], candidateFlags: [], overall: 'fair', notes: 'analysis unavailable' },
+      700,
+    );
+
+    hr.fairnessReport = { ...report, at: new Date().toISOString() };
+    const history = JSON.parse(a.history) as unknown[];
+    history.push(this.event(a.stage, `fairness report generated: ${report.overall}`));
+    this.database.db
+      .prepare('UPDATE job_applications SET human_round=?, history=? WHERE id=?')
+      .run(JSON.stringify(hr), JSON.stringify(history), appId);
+    return { report: hr.fairnessReport };
   }
 
   private rejectionTemplate(role: string, atStage: string, reason?: string): string {

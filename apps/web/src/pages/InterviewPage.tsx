@@ -5,7 +5,15 @@ import { io, Socket } from 'socket.io-client';
 interface QuestionPayload {
   question: string;
   isFollowUp: boolean;
+  panelist?: string;
+  panelistFocus?: string;
   progress: { asked: number; total: number };
+}
+
+interface DetailedFeedback {
+  overallScore: number | null;
+  panelScores: Array<{ panelist: string; focus: string; score: number }>;
+  feedback: { summary: string; strengths: string[]; improvements: string[] } | null;
 }
 
 type Stage = 'intro' | 'active' | 'thinking' | 'done' | 'error';
@@ -31,7 +39,7 @@ export default function InterviewPage() {
   const [candidateName, setCandidateName] = useState('');
   const [q, setQ] = useState<QuestionPayload | null>(null);
   const [answer, setAnswer] = useState('');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<DetailedFeedback | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(false);
 
@@ -61,7 +69,7 @@ export default function InterviewPage() {
     if (stage !== 'done' || !id) return;
     fetch(`/api/interviews/${id}/feedback?key=${encodeURIComponent(key)}`)
       .then((r) => r.json())
-      .then((d) => setFeedback(d.feedback))
+      .then((d) => setFeedback(d))
       .catch(() => undefined);
   }, [stage, id, key]);
 
@@ -92,10 +100,10 @@ export default function InterviewPage() {
       speak(payload.question);
     });
     socket.on('interview:thinking', () => setStage('thinking'));
-    socket.on('interview:completed', (d: { feedback: string | null }) => {
-      setFeedback(d.feedback);
+    socket.on('interview:completed', (d: DetailedFeedback) => {
+      setFeedback(d);
       setStage('done');
-      speak('That completes the interview. Thank you.');
+      speak('That completes the panel interview. Thank you.');
     });
     socket.on('connect_error', () => {
       setError('Connection failed — check your link.');
@@ -184,15 +192,38 @@ export default function InterviewPage() {
       <main className="home wide">
         <h1>Interview complete</h1>
         <p className="tagline">{roleTitle}</p>
+        {feedback?.overallScore != null && feedback.overallScore > 0 && (
+          <div className="setup-box">
+            <span className="time-chip">Overall {feedback.overallScore}/5</span>
+            {feedback.panelScores.map((p, i) => (
+              <div key={i}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                  <span>{p.panelist} · {p.focus}</span><span>{p.score}/5</span>
+                </div>
+                <div className="score-bar"><div style={{ width: `${(p.score / 5) * 100}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="setup-box">
-          <p style={{ margin: 0, lineHeight: 1.5 }}>
-            {feedback ??
+          <p style={{ margin: 0, lineHeight: 1.5, fontSize: '0.9rem' }}>
+            {feedback?.feedback?.summary ??
               'Thank you for completing the interview. The team will review your responses and follow up.'}
           </p>
+          {!!feedback?.feedback?.strengths?.length && (
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#81c995' }}>
+              Strengths: {feedback.feedback.strengths.join(' · ')}
+            </p>
+          )}
+          {!!feedback?.feedback?.improvements?.length && (
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#f2b880' }}>
+              Work on: {feedback.feedback.improvements.join(' · ')}
+            </p>
+          )}
         </div>
         <p className="setup-hint">
-          A human reviewer makes the final decision — this feedback is generated from your interview
-          responses.
+          Your scores are shared with you in full (transparency). A human reviewer makes the final
+          decision.
         </p>
       </main>
     );
@@ -232,7 +263,18 @@ export default function InterviewPage() {
       </div>
 
       <div className="iv-question">
-        {stage === 'thinking' ? <span className="iv-thinking">Evaluating your answer…</span> : q?.question}
+        {stage === 'thinking' ? (
+          <span className="iv-thinking">The panel is considering your answer…</span>
+        ) : (
+          <>
+            {q?.panelist && (
+              <div style={{ fontSize: '0.75rem', color: '#8ab4f8', fontWeight: 500, marginBottom: 8 }}>
+                {q.panelist} (AI) · {q.panelistFocus}{q.isFollowUp ? ' · follow-up' : ''}
+              </div>
+            )}
+            {q?.question}
+          </>
+        )}
       </div>
 
       {stage === 'active' && (

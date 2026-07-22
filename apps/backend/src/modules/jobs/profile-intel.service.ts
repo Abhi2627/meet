@@ -80,7 +80,12 @@ export class ProfileIntelService {
     }
   }
 
-  async analyze(roleTitle: string, jd: string, links: ProfileLink[]): Promise<ProfileReport> {
+  async analyze(
+    roleTitle: string,
+    jd: string,
+    links: ProfileLink[],
+    resumeText?: string,
+  ): Promise<ProfileReport> {
     const declared: string[] = [];
     let githubData: string | null = null;
 
@@ -105,12 +110,13 @@ export class ProfileIntelService {
     try {
       const report = await this.llm.completeJson<ProfileReport>(
         `You are Layer 1 of a hiring funnel: profile intelligence. Assess candidate fit for a role using ONLY the provided data. Rules:
-- verifiedSignals: claims backed by the fetched GitHub data (actual repos, languages, activity). Quote specifics.
-- declaredUnverified: platforms/links we could not verify — list them as declared, never treat as evidence.
-- gaps: concrete things later interview/assessment layers should probe ("claims X, no public trace — verify").
-- fitScore 0-100 for the ROLE based on verified evidence primarily.
-- Never penalize a candidate for having few public repos alone; note it as a gap instead.`,
-        `Role: ${roleTitle}\nJob description: ${jd || '(none)'}\n\nFetched GitHub data:\n${githubData ?? '(none)'}\n\nDeclared links (unverified):\n${declared.join('\n') || '(none)'}\n\nReturn {"fitScore": 0-100, "summary": "...", "verifiedSignals": ["..."], "declaredUnverified": ["..."], "gaps": ["..."]}.`,
+- Cross-check RESUME CLAIMS against fetched GitHub data: claims with public evidence go to verifiedSignals (quote specifics); claims without any trace go to gaps as "claims X — verify in assessment/interview".
+- declaredUnverified: platforms/links we could not verify — list as declared, never treat as evidence.
+- gaps: concrete probe topics for later layers.
+- fitScore 0-100 for the ROLE, weighting verified evidence over unverified claims.
+- Never penalize a candidate for having few public repos alone; note it as a gap instead.
+- NEVER include the candidate's name, email, or other contact/identity details in any output field (privacy wall).`,
+        `Role: ${roleTitle}\nJob description: ${jd || '(none)'}\n\nResume (stays inside the platform):\n${(resumeText ?? '').slice(0, 12_000) || '(none provided)'}\n\nFetched GitHub data:\n${githubData ?? '(none)'}\n\nDeclared links (unverified):\n${declared.join('\n') || '(none)'}\n\nReturn {"fitScore": 0-100, "summary": "...", "verifiedSignals": ["..."], "declaredUnverified": ["..."], "gaps": ["..."]}.`,
         fallback,
         900,
       );

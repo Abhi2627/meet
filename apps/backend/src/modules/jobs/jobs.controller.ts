@@ -1,9 +1,44 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JobsService } from './jobs.service';
 
 @Controller('jobs')
 export class JobsController {
   constructor(private readonly jobs: JobsService) {}
+
+  /**
+   * POST /api/jobs/resume-extract — extract text from an uploaded resume
+   * (PDF or plain text). The file is processed in memory and NOT stored;
+   * only the extracted text is submitted with the application, and it stays
+   * inside the platform (privacy wall).
+   */
+  @Post('resume-extract')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async resumeExtract(@UploadedFile() file?: { buffer: Buffer; mimetype: string; originalname: string }) {
+    if (!file?.buffer) throw new BadRequestException('file is required');
+    const name = (file.originalname ?? '').toLowerCase();
+    if (file.mimetype === 'application/pdf' || name.endsWith('.pdf')) {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const pdfParse = require('pdf-parse') as (b: Buffer) => Promise<{ text: string }>;
+      try {
+        const parsed = await pdfParse(file.buffer);
+        return { resumeText: (parsed.text ?? '').slice(0, 50_000) };
+      } catch {
+        throw new BadRequestException('could not read this PDF — paste the text instead');
+      }
+    }
+    return { resumeText: file.buffer.toString('utf-8').slice(0, 50_000) };
+  }
 
   /** POST /api/jobs — recruiter creates a job (optionally with an auto-generated OA) */
   @Post()
@@ -39,6 +74,7 @@ export class JobsController {
       email?: string;
       links?: Array<{ url: string }>;
       consent?: boolean;
+      resumeText?: string;
     },
   ) {
     return this.jobs.apply(id, body?.key ?? '', {
@@ -46,6 +82,7 @@ export class JobsController {
       email: body?.email ?? '',
       links: body?.links ?? [],
       consent: body?.consent === true,
+      resumeText: body?.resumeText,
     });
   }
 
@@ -79,5 +116,25 @@ export class JobsController {
       body.action as 'invite_oa' | 'invite_interview' | 'reject' | 'advance',
       body?.reason,
     );
+  }
+
+  /** POST /api/jobs/:id/applications/:appId/human-round — schedule fairness-monitored human interview */
+  @Post(':id/applications/:appId/human-round')
+  humanRound(
+    @Param('id') id: string,
+    @Param('appId') appId: string,
+    @Body() body: { recruiterKey?: string },
+  ) {
+    return this.jobs.scheduleHumanRound(id, body?.recruiterKey ?? '', appId);
+  }
+
+  /** POST /api/jobs/:id/applications/:appId/human-round/report — fairness report (both sides) */
+  @Post(':id/applications/:appId/human-round/report')
+  fairness(
+    @Param('id') id: string,
+    @Param('appId') appId: string,
+    @Body() body: { recruiterKey?: string },
+  ) {
+    return this.jobs.fairnessReport(id, body?.recruiterKey ?? '', appId);
   }
 }

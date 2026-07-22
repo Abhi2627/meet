@@ -11,6 +11,8 @@ export default function ApplyPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [linksText, setLinksText] = useState('');
+  const [resumeText, setResumeText] = useState('');
+  const [resumeFileName, setResumeFileName] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export default function ApplyPage() {
       const res = await fetch(`/api/jobs/${id}/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, name, email, links, consent }),
+        body: JSON.stringify({ key, name, email, links, consent, resumeText }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message ?? 'application failed');
@@ -87,7 +89,34 @@ export default function ApplyPage() {
         <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" maxLength={200} />
       </label>
       <label>
-        Profile links — one per line (GitHub, LinkedIn, LeetCode, Codeforces, portfolio, …)
+        Resume (PDF or .txt) — analyzed by AI inside the platform; never sent to the company
+        <input
+          type="file"
+          accept=".pdf,.txt,.md"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            try {
+              const res = await fetch('/api/jobs/resume-extract', { method: 'POST', body: fd });
+              const d = await res.json();
+              if (!res.ok) throw new Error(d.message ?? 'could not read file');
+              setResumeText(d.resumeText);
+              setResumeFileName(file.name);
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}
+        />
+        {resumeFileName && (
+          <span style={{ fontSize: '0.8rem', color: '#81c995' }}>
+            ✓ {resumeFileName} — {resumeText.length.toLocaleString()} characters extracted
+          </span>
+        )}
+      </label>
+      <label>
+        Profile links — one per line (GitHub, LinkedIn, LeetCode, HackerRank, Codeforces, portfolio, …)
         <textarea
           value={linksText}
           onChange={(e) => setLinksText(e.target.value)}
@@ -99,10 +128,10 @@ export default function ApplyPage() {
         <label style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
           <span style={{ fontSize: '0.85rem', lineHeight: 1.5 }}>
-            I authorize the review of the public profiles I've linked above for the purpose of
-            evaluating this application. Only publicly available information is used; GitHub data
-            is verified via its public API, other platforms are recorded as declared. A human
-            reviews every decision. *
+            I authorize the AI review of my resume and the public profiles linked above for
+            evaluating this application. My resume and links stay within this platform and are
+            not shared with the company — the company receives only scores and AI evaluations
+            until I am shortlisted for human rounds. A human reviews every decision. *
           </span>
         </label>
       </div>

@@ -56,22 +56,19 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Speech content safety, two tiers**: profanity/threat tripwire, then LLM context confirmation (clinical/educational usage is NOT flagged — any language); strike-based server mute, private warning first, always host-reversible
 - **Engagement analytics** (interaction-based, no camera surveillance): per-participant minutes/speaking/chat/questions + composite score; post-meeting report with decisions, action items, and an honest decision-content efficiency estimate
 
-**AI hiring funnel** — `/jobs/new` (end-to-end pipeline)
-- **Layer 1 — Profile intelligence**: candidates apply with self-declared profile links (GitHub, LinkedIn, LeetCode, Codeforces, portfolio, …) plus an explicit consent checkbox — no account scraping. GitHub public data is fetched and *verified*; other platforms are recorded as declared-unverified and become probe topics for later layers. AI produces a fit score, verified signals, and gaps
-- **Layer 2 — Online assessment** (`/assessments/new`, or auto-created from the JD): timed, server-enforced deadline, per-attempt shuffled question order (kills answer sharing), MCQ auto-scored + short answers AI-graded, tab/blur/paste integrity flags, ranked recruiter results
-- **Layer 3 — AI interview** (below), created per-candidate from the dashboard
-- **Recruiter dashboard**: applications ranked by fit, one-click invite to OA / AI interview / advance / reject, full per-candidate audit history
-- **Instant, template-governed rejections**: candidates see the outcome and a stage-appropriate reason on their status page immediately (no AI free-text, explicit appeal path, human-review flag on everything). Candidate status links double as invite delivery until email hooks land
-
-**AI interviews (Phase 3, v1)** — `/interviews/new`
-- Recruiter sets role/JD/rubric/questions (or AI generates questions from the JD; same set per role for fairness)
-- Candidate link: AI asks via TTS + on-screen, voice or typed answers, adaptive follow-up probes
-- Integrity v1 (disclosed to candidate): tab/focus/paste beacons, thinking-time, flatline-timing detection — flags are review signals, never auto-reject
-- Rubric scoring with quoted evidence + advance/borderline/reject recommendation (`humanDecisionRequired` on every report); candidate receives instant constructive feedback
+**AI hiring funnel (company-focused)** — `/jobs/new` (end-to-end pipeline)
+- **Apply with resume + links**: candidates upload a resume (PDF/txt, parsed in-memory) and paste profile links (GitHub, LinkedIn, LeetCode, HackerRank, Codeforces, …) behind an explicit consent checkbox — no account scraping
+- **Privacy wall**: resume and links are analyzed *inside the platform* and never reach the company. Recruiters see scores, AI evaluations, and integrity flags only; contact details and links unlock only after a human advances the candidate. Resume text is never exposed
+- **Layer 1 — Profile intelligence**: resume claims cross-checked against verified GitHub public data; unverifiable claims become probe topics for later layers; fit score ranks the dashboard
+- **Layer 2 — Online assessment** (auto-created from the JD): timed, server-enforced deadline, per-attempt shuffled question order, MCQ auto-scored + short answers AI-graded, integrity flags
+- **Layer 3 — AI panel interview**: a panel of 3–5 AI interviewers (Technical, Problem solving, Behavioral, Role knowledge) takes turns asking — like a real panel; each panelist scores the full interview *independently*; ranking uses the aggregate. Follow-up probes by the asking panelist
+- **Full transparency to candidates**: immediately after the interview, candidates see their overall score, every panelist's score, strengths, and a concrete improvement plan. Rejections are instant with stage-appropriate templated reasons and an appeal path — never months of silence
+- **Human rounds with an AI fairness observer**: final interviews run in platform meeting rooms; a disclosed AI observer reviews the transcript on BOTH sides — flagging interviewer bias (protected-characteristic questions, hostile conduct) and candidate unfair means. Fairness verdict attached to the application
+- **Audit history** on every application: each stage change and decision logged (compliance/fairness)
 
 ## Status
 
-- **Phase 0** ✅ multi-party call · **Phase 1** ✅ core + chat + waiting room + captions · **Phase 2** ✅ AI co-host · **Phase 2.5** ✅ governance + speech safety (incl. contextual tier) · **Phase 3** ✅ interview engine v1 · **Analytics** ✅ · **Hiring funnel Layers 1–3** ✅ (profile intel + OA + interview, wired end-to-end) · **Quality preset** ✅ (1080p, 48kbps audio, noise suppression)
+- **Phase 0** ✅ multi-party call · **Phase 1** ✅ core + chat + waiting room + captions · **Phase 2** ✅ AI co-host · **Phase 2.5** ✅ governance + speech safety (incl. contextual tier) · **Phase 3** ✅ AI panel interviews · **Analytics** ✅ · **Hiring funnel** ✅ (resume + privacy wall + 3 AI layers + human rounds w/ fairness observer) · **Quality preset** ✅ (1080p, 48kbps audio, noise suppression)
 
 **Remaining (per docs/plan.md):**
 - Phase 4 — interview hardening: face/gaze/multiple-face detection (MediaPipe), typing biometrics, live coding round + execution sandbox, secondary-device witness

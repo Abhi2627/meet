@@ -5,9 +5,10 @@ import { ProfileIntelService } from './profile-intel.service';
 import { AiModule } from '../ai/ai.module';
 import { AssessmentsModule } from '../assessments/assessments.module';
 import { InterviewsModule } from '../interviews/interviews.module';
+import { MeetingsModule } from '../meetings/meetings.module';
 
 @Module({
-  imports: [AiModule, AssessmentsModule, InterviewsModule],
+  imports: [AiModule, AssessmentsModule, InterviewsModule, MeetingsModule],
   controllers: [JobsController],
   providers: [JobsService, ProfileIntelService],
 })

@@ -12,10 +12,12 @@ interface ProfileReport {
 interface AppRow {
   applicationId: string;
   name: string;
-  email: string;
+  email: string | null;
   stage: string;
   links: Array<{ platform: string; url: string }>;
+  contactLocked: boolean;
   profileReport: ProfileReport | null;
+  humanRound: { room: string; fairnessReport?: { interviewerFlags: string[]; candidateFlags: string[]; overall: string; notes: string } } | null;
   history: Array<{ stage: string; note: string; at: string }>;
 }
 
@@ -46,6 +48,44 @@ export default function JobDashboardPage() {
   }, [id, key]);
 
   useEffect(load, [load]);
+
+  async function humanRound(appId: string) {
+    setBusy(appId);
+    try {
+      const res = await fetch(`/api/jobs/${id}/applications/${appId}/human-round`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recruiterKey: key }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.message ?? 'failed');
+      setNotice(`Human round room created: ${d.room} — candidate sees the join link on their status page. Turn CC on during the interview for the fairness observer.`);
+      load();
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function fairness(appId: string) {
+    setBusy(appId);
+    try {
+      const res = await fetch(`/api/jobs/${id}/applications/${appId}/human-round/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recruiterKey: key }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.message ?? 'failed');
+      if (d.note) setNotice(d.note);
+      load();
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function act(appId: string, action: string, reason?: string) {
     setBusy(appId);
@@ -84,7 +124,13 @@ export default function JobDashboardPage() {
         <div key={a.applicationId} className="setup-box">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <strong>{a.name}</strong>
-            <span style={{ color: '#9aa0a6', fontSize: '0.8rem' }}>{a.email}</span>
+            {a.contactLocked ? (
+              <span style={{ color: '#5f6368', fontSize: '0.75rem' }} title="Contact, links, and resume stay inside the platform until you advance this candidate">
+                🔒 materials locked until advanced
+              </span>
+            ) : (
+              <span style={{ color: '#9aa0a6', fontSize: '0.8rem' }}>{a.email}</span>
+            )}
             {a.profileReport && <span className="time-chip">fit {a.profileReport.fitScore}/100</span>}
             <span className="qa-status">{a.stage}</span>
           </div>
@@ -112,12 +158,45 @@ export default function JobDashboardPage() {
                   probe: {a.profileReport.gaps.join(' · ')}
                 </p>
               )}
-              {a.profileReport.declaredUnverified.length > 0 && (
+              {(a.profileReport.declaredUnverified?.length ?? 0) > 0 && (
                 <p style={{ margin: 0, fontSize: '0.75rem', color: '#9aa0a6' }}>
                   declared (unverified): {a.profileReport.declaredUnverified.join(' · ')}
                 </p>
               )}
             </>
+          )}
+
+          {a.stage === 'advanced' && (
+            <div className="iv-controls" style={{ flexWrap: 'wrap' }}>
+              {!a.humanRound ? (
+                <button disabled={busy === a.applicationId} onClick={() => humanRound(a.applicationId)}>
+                  Schedule human round (fairness-monitored)
+                </button>
+              ) : (
+                <>
+                  <a href={`/room/${a.humanRound.room}?name=Interviewer`} target="_blank" rel="noreferrer">
+                    <button>Join human round ({a.humanRound.room})</button>
+                  </a>
+                  <button disabled={busy === a.applicationId} onClick={() => fairness(a.applicationId)}>
+                    Fairness report
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {a.humanRound?.fairnessReport && (
+            <div className="setup-box" style={{ background: '#1b1e24' }}>
+              <span className={`gov-rec ${a.humanRound.fairnessReport.overall === 'fair' ? 'r-on_track' : 'r-refocus'}`}>
+                fairness: {a.humanRound.fairnessReport.overall}
+              </span>
+              <p style={{ margin: 0, fontSize: '0.8rem' }}>{a.humanRound.fairnessReport.notes}</p>
+              {a.humanRound.fairnessReport.interviewerFlags.map((f, i) => (
+                <p key={`i${i}`} style={{ margin: 0, fontSize: '0.75rem', color: '#f28b82' }}>interviewer: {f}</p>
+              ))}
+              {a.humanRound.fairnessReport.candidateFlags.map((f, i) => (
+                <p key={`c${i}`} style={{ margin: 0, fontSize: '0.75rem', color: '#f2b880' }}>candidate: {f}</p>
+              ))}
+            </div>
           )}
 
           {a.stage !== 'rejected' && a.stage !== 'advanced' && (

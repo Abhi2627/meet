@@ -190,6 +190,13 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       'ALTER TABLE rooms ADD COLUMN duration_minutes INTEGER',
       // Interview link auth: the candidate URL carries this key
       "ALTER TABLE interviews ADD COLUMN candidate_key TEXT NOT NULL DEFAULT ''",
+      // Panel interviews: JSON [{name, focus}]
+      "ALTER TABLE interviews ADD COLUMN panel TEXT NOT NULL DEFAULT '[]'",
+      'ALTER TABLE interview_turns ADD COLUMN panelist TEXT',
+      // Resume stays inside the platform (privacy wall) — never sent to the company
+      'ALTER TABLE job_applications ADD COLUMN resume_text TEXT',
+      // Human round: JSON {room, recruiterHostKey, fairnessReport?}
+      'ALTER TABLE job_applications ADD COLUMN human_round TEXT',
     ];
     for (const sql of alters) {
       try {

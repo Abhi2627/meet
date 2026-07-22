@@ -17,12 +17,14 @@
     "@nestjs/websockets": "^11.0.0",
     "livekit-server-sdk": "^2.9.0",
     "obscenity": "^0.4.1",
+    "pdf-parse": "^1.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
+    "@types/multer": "^1.4.12",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0"
   }

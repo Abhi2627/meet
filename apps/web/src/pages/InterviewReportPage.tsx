@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-interface Criterion {
-  name: string;
+interface PanelScore {
+  panelist: string;
+  focus: string;
   score: number;
   evidence: string;
+  notes: string;
 }
 
 interface ReportData {
@@ -13,17 +15,18 @@ interface ReportData {
   candidateName: string | null;
   completedAt: string | null;
   report: {
-    criteria: Criterion[];
+    panelScores: PanelScore[];
     overallScore: number;
     recommendation: 'advance' | 'borderline' | 'reject';
     summary: string;
+    candidateFeedback?: { summary: string; strengths: string[]; improvements: string[] };
     integrity: {
       counts: Record<string, number>;
       durationsSec: number[];
       flags: string[];
     };
   } | null;
-  turns: Array<{ question: string; answer: string | null; isFollowUp: boolean }>;
+  turns: Array<{ question: string; answer: string | null; isFollowUp: boolean; panelist: string | null }>;
 }
 
 const REC_STYLE: Record<string, string> = {
@@ -82,17 +85,27 @@ export default function InterviewReportPage() {
             </p>
           </div>
 
-          <h2 style={{ fontSize: '1.1rem', margin: '10px 0 0' }}>Rubric scores</h2>
-          {rep.criteria.map((c, i) => (
+          <h2 style={{ fontSize: '1.1rem', margin: '10px 0 0' }}>Panel scores (independent)</h2>
+          {rep.panelScores.map((c, i) => (
             <div key={i} className="setup-box">
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <strong style={{ fontSize: '0.9rem' }}>{c.name}</strong>
+                <strong style={{ fontSize: '0.9rem' }}>{c.panelist} · {c.focus}</strong>
                 <span className="time-chip">{c.score}/5</span>
               </div>
               <div className="score-bar"><div style={{ width: `${(c.score / 5) * 100}%` }} /></div>
               <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6', lineHeight: 1.5 }}>{c.evidence}</p>
+              {c.notes && <p style={{ margin: 0, fontSize: '0.8rem', color: '#d5d8dc' }}>{c.notes}</p>}
             </div>
           ))}
+
+          {rep.candidateFeedback && (
+            <div className="setup-box">
+              <strong style={{ fontSize: '0.85rem' }}>Feedback shared with the candidate</strong>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6', lineHeight: 1.5 }}>
+                {rep.candidateFeedback.summary}
+              </p>
+            </div>
+          )}
 
           <h2 style={{ fontSize: '1.1rem', margin: '10px 0 0' }}>Integrity signals</h2>
           <div className="setup-box">
@@ -121,7 +134,7 @@ export default function InterviewReportPage() {
       {data.turns.map((t, i) => (
         <div key={i} className="setup-box">
           <strong style={{ fontSize: '0.85rem' }}>
-            Q{t.isFollowUp ? ' (follow-up)' : ''}: {t.question}
+            {t.panelist ?? 'Panel'}{t.isFollowUp ? ' (follow-up)' : ''}: {t.question}
           </strong>
           <p style={{ margin: 0, fontSize: '0.85rem', lineHeight: 1.5 }}>{t.answer ?? '(no answer)'}</p>
         </div>

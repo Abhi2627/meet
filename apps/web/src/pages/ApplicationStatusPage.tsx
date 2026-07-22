@@ -8,6 +8,7 @@ interface Status {
   feedback: string | null;
   oaPath: string | null;
   interviewPath: string | null;
+  humanRoundRoom: string | null;
   appliedAt: string;
 }
 
@@ -65,11 +66,25 @@ export default function ApplicationStatusPage() {
 
       {status.interviewPath && status.stage !== 'rejected' && (
         <div className="setup-box">
-          <strong style={{ fontSize: '0.9rem' }}>AI interview</strong>
+          <strong style={{ fontSize: '0.9rem' }}>AI panel interview</strong>
           <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6' }}>
-            Voice interview with the AI interviewer — about 15 minutes.
+            A panel of AI interviewers takes turns asking questions — about 15–20 minutes. You'll
+            see your full scores and feedback immediately after.
           </p>
           <a href={status.interviewPath}><button>Start interview</button></a>
+        </div>
+      )}
+
+      {status.humanRoundRoom && status.stage !== 'rejected' && (
+        <div className="setup-box">
+          <strong style={{ fontSize: '0.9rem' }}>Human interview round</strong>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6' }}>
+            Live video interview with the team. For fairness, an AI observer monitors the session
+            on both sides — including the interviewer's conduct. Turn captions (CC) on when you join.
+          </p>
+          <a href={`/room/${status.humanRoundRoom}?name=${encodeURIComponent(status.name)}`}>
+            <button>Join interview room</button>
+          </a>
         </div>
       )}
 
