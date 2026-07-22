@@ -151,6 +151,35 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         completed_at   TEXT
       );
       CREATE INDEX IF NOT EXISTS idx_attempts_assessment ON assessment_attempts(assessment_id, started_at);
+
+      CREATE TABLE IF NOT EXISTS jobs (
+        id            TEXT PRIMARY KEY,
+        role_title    TEXT NOT NULL,
+        jd            TEXT NOT NULL DEFAULT '',
+        recruiter_key TEXT NOT NULL,
+        apply_key     TEXT NOT NULL,
+        assessment_id TEXT,
+        created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS job_applications (
+        id             TEXT PRIMARY KEY,
+        job_id         TEXT NOT NULL,
+        status_key     TEXT NOT NULL,
+        name           TEXT NOT NULL,
+        email          TEXT NOT NULL,
+        links          TEXT NOT NULL DEFAULT '[]',
+        consent        INTEGER NOT NULL DEFAULT 0,
+        profile_report TEXT,
+        stage          TEXT NOT NULL DEFAULT 'applied',
+        feedback       TEXT,
+        oa_path        TEXT,
+        interview_id   TEXT,
+        interview_path TEXT,
+        history        TEXT NOT NULL DEFAULT '[]',
+        created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_applications_job ON job_applications(job_id, created_at);
     `);
 
     // Additive migrations for existing databases

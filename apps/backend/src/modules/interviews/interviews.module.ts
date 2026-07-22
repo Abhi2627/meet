@@ -9,5 +9,6 @@ import { MeetingsModule } from '../meetings/meetings.module';
   imports: [AiModule, MeetingsModule],
   controllers: [InterviewsController],
   providers: [InterviewsService, InterviewsGateway],
+  exports: [InterviewsService],
 })
 export class InterviewsModule {}

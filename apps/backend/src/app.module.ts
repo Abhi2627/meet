@@ -8,6 +8,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { InterviewsModule } from './modules/interviews/interviews.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { HealthController } from './health.controller';
 
 /**
@@ -25,6 +26,7 @@ import { HealthController } from './health.controller';
     InterviewsModule,
     AnalyticsModule,
     AssessmentsModule,
+    JobsModule,
   ],
   controllers: [HealthController],
 })

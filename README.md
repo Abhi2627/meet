@@ -56,6 +56,13 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Speech content safety, two tiers**: profanity/threat tripwire, then LLM context confirmation (clinical/educational usage is NOT flagged — any language); strike-based server mute, private warning first, always host-reversible
 - **Engagement analytics** (interaction-based, no camera surveillance): per-participant minutes/speaking/chat/questions + composite score; post-meeting report with decisions, action items, and an honest decision-content efficiency estimate
 
+**AI hiring funnel** — `/jobs/new` (end-to-end pipeline)
+- **Layer 1 — Profile intelligence**: candidates apply with self-declared profile links (GitHub, LinkedIn, LeetCode, Codeforces, portfolio, …) plus an explicit consent checkbox — no account scraping. GitHub public data is fetched and *verified*; other platforms are recorded as declared-unverified and become probe topics for later layers. AI produces a fit score, verified signals, and gaps
+- **Layer 2 — Online assessment** (`/assessments/new`, or auto-created from the JD): timed, server-enforced deadline, per-attempt shuffled question order (kills answer sharing), MCQ auto-scored + short answers AI-graded, tab/blur/paste integrity flags, ranked recruiter results
+- **Layer 3 — AI interview** (below), created per-candidate from the dashboard
+- **Recruiter dashboard**: applications ranked by fit, one-click invite to OA / AI interview / advance / reject, full per-candidate audit history
+- **Instant, template-governed rejections**: candidates see the outcome and a stage-appropriate reason on their status page immediately (no AI free-text, explicit appeal path, human-review flag on everything). Candidate status links double as invite delivery until email hooks land
+
 **AI interviews (Phase 3, v1)** — `/interviews/new`
 - Recruiter sets role/JD/rubric/questions (or AI generates questions from the JD; same set per role for fairness)
 - Candidate link: AI asks via TTS + on-screen, voice or typed answers, adaptive follow-up probes
@@ -64,12 +71,12 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 
 ## Status
 
-- **Phase 0** ✅ multi-party call · **Phase 1** ✅ core + chat + waiting room + captions · **Phase 2** ✅ AI co-host · **Phase 2.5** ✅ governance + speech safety (incl. contextual tier) · **Phase 3** ✅ interview engine v1 · **Analytics** ✅
+- **Phase 0** ✅ multi-party call · **Phase 1** ✅ core + chat + waiting room + captions · **Phase 2** ✅ AI co-host · **Phase 2.5** ✅ governance + speech safety (incl. contextual tier) · **Phase 3** ✅ interview engine v1 · **Analytics** ✅ · **Hiring funnel Layers 1–3** ✅ (profile intel + OA + interview, wired end-to-end) · **Quality preset** ✅ (1080p, 48kbps audio, noise suppression)
 
 **Remaining (per docs/plan.md):**
-- Phase 4 — interview hardening: face/gaze/multiple-face detection (MediaPipe), per-candidate question seeding, typing biometrics, live coding round + execution sandbox, secondary-device witness
-- Hiring funnel Layers 1–2: GitHub/LinkedIn profile intelligence, live proctored OA, template-governed instant rejection notifications
+- Phase 4 — interview hardening: face/gaze/multiple-face detection (MediaPipe), typing biometrics, live coding round + execution sandbox, secondary-device witness
 - Video content safety: client-side NSFW frame classifier (blank track in seconds)
+- Funnel: email delivery for invites/outcomes (status links carry this today)
 - Server-side STT (Deepgram/Whisper): complete transcripts regardless of CC toggle; multiplies caption quality + moderation coverage
 - Scale: HLS cascade for very large audiences, education/lecture mode UI, micro-quiz attention checks
 - Platform: auth/SSO, Postgres swap, admin console, billing/metering, API/webhooks for parent-app merge, load testing
