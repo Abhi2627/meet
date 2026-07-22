@@ -109,6 +109,18 @@ export default function JobDashboardPage() {
     }
   }
 
+  const [audit, setAudit] = useState<any>(null);
+  async function loadAudit() {
+    try {
+      const res = await fetch(`/api/jobs/${id}/audit?key=${encodeURIComponent(key)}`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.message ?? 'failed');
+      setAudit(d);
+    } catch (e) {
+      setNotice((e as Error).message);
+    }
+  }
+
   if (error) return <main className="home"><h1>Dashboard unavailable</h1><p className="error">{error}</p></main>;
   if (!data) return <main className="home"><p>Loading…</p></main>;
 
@@ -118,6 +130,28 @@ export default function JobDashboardPage() {
       <p className="tagline">
         {data.applications.length} application(s) · ranked by profile fit · every decision is yours
       </p>
+
+      <div className="setup-box">
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: '0.9rem' }}>Compliance / bias audit</strong>
+          <button style={{ padding: '5px 12px', fontSize: '0.8rem' }} onClick={loadAudit}>View metrics</button>
+          <a href={`/api/jobs/${id}/audit?key=${encodeURIComponent(key)}&format=csv`}>
+            <button style={{ padding: '5px 12px', fontSize: '0.8rem', background: '#23262c' }}>Download CSV</button>
+          </a>
+          <a href={`/api/jobs/${id}/audit?key=${encodeURIComponent(key)}`} target="_blank" rel="noreferrer">
+            <button style={{ padding: '5px 12px', fontSize: '0.8rem', background: '#23262c' }}>Download JSON</button>
+          </a>
+        </div>
+        {audit && (
+          <div style={{ fontSize: '0.8rem', color: '#9aa0a6', lineHeight: 1.6 }}>
+            <div>Total applications: {audit.funnel.totalApplications}</div>
+            <div>Pass-through — OA: {audit.funnel.passThroughRate.to_oa}% · interview: {audit.funnel.passThroughRate.to_interview}% · human rounds: {audit.funnel.passThroughRate.to_human_rounds}%</div>
+            <div>Fit score — mean {audit.fitScore.mean}, range {audit.fitScore.min}–{audit.fitScore.max} (n={audit.fitScore.count})</div>
+            <div>Rejected at: {Object.entries(audit.funnel.rejectedAtStage).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'none'}</div>
+            <p className="setup-hint" style={{ marginTop: 6 }}>{audit.notes}</p>
+          </div>
+        )}
+      </div>
       {notice && <div className="setup-box"><p style={{ margin: 0, fontSize: '0.85rem' }}>{notice}</p></div>}
 
       {data.applications.map((a) => (

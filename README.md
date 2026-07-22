@@ -65,6 +65,7 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Full transparency to candidates**: immediately after the interview, candidates see their overall score, every panelist's score, strengths, and a concrete improvement plan. Rejections are instant with stage-appropriate templated reasons and an appeal path — never months of silence
 - **Human rounds with an AI fairness observer**: final interviews run in platform meeting rooms; a disclosed AI observer reviews the transcript on BOTH sides — flagging interviewer bias (protected-characteristic questions, hostile conduct) and candidate unfair means. Fairness verdict attached to the application
 - **Audit history** on every application: each stage change and decision logged (compliance/fairness)
+- **Compliance / bias-audit export**: identity-free JSON + CSV export per job — funnel metrics (applied/advanced/rejected per stage, pass-through rates), fit-score distribution, and an anonymized per-application decision log — the artifacts an independent bias audit needs (EU AI Act Art. 14 human-oversight records; NYC Local Law 144 AEDT audit data). No protected-attribute data is ever collected
 
 ## Status
 

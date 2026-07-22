@@ -10,11 +10,36 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { JobsService } from './jobs.service';
+import { AuditService } from './audit.service';
 
 @Controller('jobs')
 export class JobsController {
-  constructor(private readonly jobs: JobsService) {}
+  constructor(
+    private readonly jobs: JobsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** GET /api/jobs/:id/audit?key=<recruiterKey>&format=json|csv — compliance export */
+  @Get(':id/audit')
+  auditExport(
+    @Param('id') id: string,
+    @Query('key') key: string,
+    @Query('format') format: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // build() runs first, so a bad key throws Forbidden and Nest formats it
+    // normally (passthrough keeps the exception filter in the loop).
+    const data = this.audit.build(id, key ?? '');
+    if (format === 'csv') {
+      res.header('Content-Type', 'text/csv');
+      res.header('Content-Disposition', `attachment; filename="audit-${id}.csv"`);
+      return this.audit.toCsv(data);
+    }
+    return data;
+  }
 
   /**
    * POST /api/jobs/resume-extract — extract text from an uploaded resume
