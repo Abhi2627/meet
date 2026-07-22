@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
+import { useFaceProctor } from '../hooks/useFaceProctor';
 
 interface QuestionPayload {
   question: string;
@@ -73,7 +74,7 @@ export default function InterviewPage() {
       .catch(() => undefined);
   }, [stage, id, key]);
 
-  // Camera preview (presence; analysis lands in Phase 4)
+  // Camera preview + presence proctoring
   useEffect(() => {
     if (stage !== 'active' && stage !== 'thinking') return;
     let stream: MediaStream | null = null;
@@ -83,9 +84,16 @@ export default function InterviewPage() {
         stream = s;
         if (videoRef.current) videoRef.current.srcObject = s;
       })
-      .catch(() => undefined);
+      .catch(() => socketRef.current?.emit('integrity:event', { type: 'camera_denied' }));
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, [stage]);
+
+  // In-browser face-presence proctoring (no video leaves the device; only beacons)
+  useFaceProctor(
+    videoRef.current,
+    stage === 'active' || stage === 'thinking',
+    (type) => socketRef.current?.emit('integrity:event', { type }),
+  );
 
   function start() {
     if (!id) return;
@@ -241,8 +249,10 @@ export default function InterviewPage() {
           </p>
           <p style={{ margin: 0, fontSize: '0.8rem', color: '#9aa0a6', lineHeight: 1.5 }}>
             Integrity notice: this interview monitors tab switching, window focus, and paste events,
-            and analyzes response timing. Your answers are scored against a fixed rubric; a human
-            makes the final decision and you'll receive feedback immediately after finishing.
+            analyzes response timing, and uses your camera to check that one person is present and
+            attentive. Face detection runs entirely on your device — your video is never uploaded,
+            only integrity signals are recorded. Your answers are scored against a fixed rubric; a
+            human makes the final decision and you'll receive feedback immediately after finishing.
           </p>
         </div>
         <label>

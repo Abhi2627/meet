@@ -355,7 +355,12 @@ export class InterviewsService {
 
   logIntegrity(id: string, candidateKey: string, type: string, detail?: string) {
     this.assertCandidate(id, candidateKey);
-    const allowed = ['tab_hidden', 'tab_visible', 'window_blur', 'window_focus', 'paste', 'fullscreen_exit'];
+    const allowed = [
+      // window/focus signals
+      'tab_hidden', 'tab_visible', 'window_blur', 'window_focus', 'paste', 'fullscreen_exit',
+      // camera-based proctoring signals (client-side face detection)
+      'no_face', 'multiple_faces', 'looking_away', 'second_voice', 'camera_denied',
+    ];
     if (!allowed.includes(type)) return;
     this.database.db
       .prepare(
@@ -375,17 +380,39 @@ export class InterviewsService {
     const durations = turns.map(
       (t) => (Date.parse(t.answeredAt!) - Date.parse(t.questionAt)) / 1000,
     );
+    // Each flag carries a weight; the total drives an overall risk level so a
+    // reviewer sees severity at a glance. Flags are review signals, never an
+    // automatic reject (plan §6).
     const flags: string[] = [];
-    if ((counts['tab_hidden'] ?? 0) >= 2) flags.push(`switched away from tab ${counts['tab_hidden']} times`);
-    if ((counts['paste'] ?? 0) >= 1) flags.push(`pasted into answer ${counts['paste']} time(s)`);
+    let risk = 0;
+    const add = (msg: string, weight: number) => {
+      flags.push(msg);
+      risk += weight;
+    };
+
+    if ((counts['tab_hidden'] ?? 0) >= 2) add(`switched away from tab ${counts['tab_hidden']} times`, 1);
+    if ((counts['paste'] ?? 0) >= 1) add(`pasted into answer ${counts['paste']} time(s)`, 1);
+    // Camera-based signals (thresholds tolerate brief, innocent occurrences)
+    if ((counts['multiple_faces'] ?? 0) >= 2)
+      add(`another person was visible on camera ${counts['multiple_faces']} times`, 3);
+    if ((counts['no_face'] ?? 0) >= 4)
+      add(`candidate was off-camera ${counts['no_face']} times`, 2);
+    if ((counts['looking_away'] ?? 0) >= 6)
+      add(`looked away from the screen frequently (${counts['looking_away']}x)`, 1);
+    if ((counts['second_voice'] ?? 0) >= 1)
+      add(`a second voice was detected ${counts['second_voice']} time(s)`, 3);
+    if ((counts['camera_denied'] ?? 0) >= 1)
+      add('camera access was denied or unavailable during the interview', 1);
     if (durations.length >= 4) {
       const mean = durations.reduce((a, b) => a + b, 0) / durations.length;
       const sd = Math.sqrt(durations.reduce((a, b) => a + (b - mean) ** 2, 0) / durations.length);
       if (mean > 0 && sd / mean < 0.25) {
-        flags.push('flatline timing: every answer took a suspiciously similar duration');
+        add('flatline timing: every answer took a suspiciously similar duration', 2);
       }
     }
-    return { counts, durationsSec: durations.map((d) => Math.round(d)), flags };
+
+    const riskLevel = risk === 0 ? 'clear' : risk <= 2 ? 'low' : risk <= 5 ? 'medium' : 'high';
+    return { counts, durationsSec: durations.map((d) => Math.round(d)), flags, riskLevel };
   }
 
   // ---------- Panel scoring ----------

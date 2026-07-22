@@ -24,6 +24,7 @@ interface ReportData {
       counts: Record<string, number>;
       durationsSec: number[];
       flags: string[];
+      riskLevel?: 'clear' | 'low' | 'medium' | 'high';
     };
   } | null;
   turns: Array<{ question: string; answer: string | null; isFollowUp: boolean; panelist: string | null }>;
@@ -107,7 +108,21 @@ export default function InterviewReportPage() {
             </div>
           )}
 
-          <h2 style={{ fontSize: '1.1rem', margin: '10px 0 0' }}>Integrity signals</h2>
+          <h2 style={{ fontSize: '1.1rem', margin: '10px 0 0' }}>
+            Integrity signals{' '}
+            {rep.integrity.riskLevel && (
+              <span
+                className={`gov-rec ${
+                  rep.integrity.riskLevel === 'clear' ? 'r-on_track'
+                  : rep.integrity.riskLevel === 'high' ? 'r-refocus'
+                  : 'r-wrap_up'
+                }`}
+                style={{ fontSize: '0.7rem', verticalAlign: 'middle' }}
+              >
+                risk: {rep.integrity.riskLevel}
+              </span>
+            )}
+          </h2>
           <div className="setup-box">
             {rep.integrity.flags.length === 0 ? (
               <p style={{ margin: 0, color: '#81c995', fontSize: '0.9rem' }}>No integrity flags.</p>
