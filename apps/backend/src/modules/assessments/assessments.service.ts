@@ -8,6 +8,7 @@ import {
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../../db/database.service';
 import { LlmService } from '../ai/llm.service';
+import { CodeRunnerService, CodeTest } from './code-runner.service';
 
 export interface McqQuestion {
   id: string;
@@ -26,10 +27,20 @@ export interface TextQuestion {
   expected: string; // grading notes; never sent to candidates
 }
 
-export type Question = McqQuestion | TextQuestion;
+export interface CodeQuestion {
+  id: string;
+  type: 'code';
+  section: string;
+  prompt: string;
+  starterCode: string;
+  tests: CodeTest[]; // never sent to candidates in full (calls visible, expected hidden)
+}
+
+export type Question = McqQuestion | TextQuestion | CodeQuestion;
 
 const MCQ_POINTS = 1;
 const TEXT_POINTS = 2;
+const CODE_POINTS = 4;
 
 /**
  * Hiring funnel Layer 2: live online assessment (plan §Pillar C).
@@ -47,6 +58,7 @@ export class AssessmentsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly llm: LlmService,
+    private readonly codeRunner: CodeRunnerService,
   ) {}
 
   // ---------- Creation ----------
@@ -99,6 +111,19 @@ export class AssessmentsService {
       }
       return { ...base, type: 'mcq', options: mcq.options.map(String), answerIndex: mcq.answerIndex };
     }
+    if (q.type === 'code') {
+      const cq = q as Partial<CodeQuestion>;
+      const tests = (cq.tests ?? []).filter((t) => t?.call?.trim());
+      if (tests.length < 1) {
+        throw new BadRequestException(`question ${i + 1}: code question needs at least 1 test`);
+      }
+      return {
+        ...base,
+        type: 'code',
+        starterCode: (cq.starterCode ?? '// write your solution here').toString().slice(0, 4000),
+        tests: tests.slice(0, 20).map((t) => ({ call: String(t.call).slice(0, 500), expected: t.expected })),
+      };
+    }
     return { ...base, type: 'text', expected: ((q as Partial<TextQuestion>).expected ?? '').toString().slice(0, 2000) };
   }
 
@@ -118,8 +143,10 @@ export class AssessmentsService {
         expected?: string;
       }>;
     }>(
-      `You write online-assessment questions for a job role: 5 multiple-choice (4 options each, one correct) and 2 short-answer. Group by section (e.g. "Fundamentals", "Role skills"). Every candidate gets the same questions (fairness) — order is shuffled per candidate separately. For short-answer include "expected": key points a good answer covers.`,
-      `Role: ${role}\nJob description: ${jd || '(none)'}\nReturn {"questions": [{"type": "mcq", "section": "...", "prompt": "...", "options": ["..."], "answerIndex": 0} | {"type": "text", "section": "...", "prompt": "...", "expected": "..."}]}.`,
+      `You write online-assessment questions for a job role: 5 multiple-choice (4 options each, one correct), 2 short-answer, and — ONLY for technical/engineering roles — 1 JavaScript coding question. Group by section. Every candidate gets the same questions (fairness) — order is shuffled per candidate separately.
+For short-answer include "expected": key points a good answer covers.
+For code: "starterCode" defines an empty function signature; "tests" are call/expected pairs where call is a JS expression invoking that function (e.g. {"call": "add(2,3)", "expected": 5}). Keep the problem solvable in under 15 lines without libraries.`,
+      `Role: ${role}\nJob description: ${jd || '(none)'}\nReturn {"questions": [{"type": "mcq", "section": "...", "prompt": "...", "options": ["..."], "answerIndex": 0} | {"type": "text", "section": "...", "prompt": "...", "expected": "..."} | {"type": "code", "section": "...", "prompt": "...", "starterCode": "function f(...) {\\n}", "tests": [{"call": "f(1)", "expected": 1}]}]}.`,
       { questions: [] },
       2000,
     );
@@ -175,12 +202,23 @@ export class AssessmentsService {
       attemptKey,
       deadline,
       durationMinutes: r.duration_minutes,
-      // Candidate view: seeded order, no answers/grading notes
+      // Candidate view: seeded order, no answers/grading notes/expected outputs
       questions: order.map((qid) => {
         const q = byId.get(qid)!;
-        return q.type === 'mcq'
-          ? { id: q.id, type: q.type, section: q.section, prompt: q.prompt, options: q.options }
-          : { id: q.id, type: q.type, section: q.section, prompt: q.prompt };
+        if (q.type === 'mcq') {
+          return { id: q.id, type: q.type, section: q.section, prompt: q.prompt, options: q.options };
+        }
+        if (q.type === 'code') {
+          return {
+            id: q.id,
+            type: q.type,
+            section: q.section,
+            prompt: q.prompt,
+            starterCode: q.starterCode,
+            testCalls: q.tests.map((t) => t.call), // calls visible, expected hidden
+          };
+        }
+        return { id: q.id, type: q.type, section: q.section, prompt: q.prompt };
       }),
     };
   }
@@ -193,12 +231,34 @@ export class AssessmentsService {
     return r;
   }
 
+  /** Candidate pre-submit test run for a code question (results, not scores). */
+  async runCode(attemptId: string, attemptKey: string, questionId: string, code: string) {
+    const a = this.attemptRow(attemptId);
+    if (a.attempt_key !== attemptKey) throw new ForbiddenException('invalid attempt key');
+    if (a.status !== 'in_progress') throw new BadRequestException('attempt already submitted');
+    if (Date.now() > Date.parse(a.deadline)) throw new BadRequestException('time is up');
+
+    const assessment = this.row(a.assessment_id);
+    const questions = JSON.parse(assessment.questions) as Question[];
+    const q = questions.find((x) => x.id === questionId);
+    if (!q || q.type !== 'code') throw new BadRequestException('not a code question');
+
+    const results = await this.codeRunner.run((code ?? '').slice(0, 20_000), q.tests);
+    // Candidate sees pass/fail + errors, never the expected values
+    return {
+      results: results.map((r) => ({ call: r.call, pass: r.pass, error: r.error })),
+      passed: results.filter((r) => r.pass).length,
+      total: results.length,
+    };
+  }
+
   /** Submit answers; score; return templated candidate feedback. */
   async submit(
     attemptId: string,
     attemptKey: string,
     answers: Record<string, string | number>,
     events: Array<{ type: string; at?: string }>,
+    typingStats?: Array<{ questionId: string; totalChars: number; burstChars: number }>,
   ) {
     const a = this.attemptRow(attemptId);
     if (a.attempt_key !== attemptKey) throw new ForbiddenException('invalid attempt key');
@@ -221,6 +281,15 @@ export class AssessmentsService {
       const ans = answers?.[q.id];
       if (q.type === 'mcq') {
         bump(q.section, Number(ans) === q.answerIndex ? MCQ_POINTS : 0, MCQ_POINTS);
+      } else if (q.type === 'code') {
+        const code = (ans ?? '').toString().slice(0, 20_000);
+        let earned = 0;
+        if (code.trim()) {
+          const results = await this.codeRunner.run(code, q.tests);
+          const passed = results.filter((r) => r.pass).length;
+          earned = Math.round(CODE_POINTS * (passed / Math.max(1, results.length)));
+        }
+        bump(q.section, earned, CODE_POINTS);
       } else {
         const text = (ans ?? '').toString().slice(0, 4000);
         let earned = 0;
@@ -259,6 +328,16 @@ export class AssessmentsService {
     if (count('tab_hidden') >= 3) flags.push(`left the tab ${count('tab_hidden')} times`);
     if (count('paste') >= 1) flags.push(`pasted content ${count('paste')} time(s)`);
     if (late) flags.push('submitted after the deadline');
+    // Typing-pattern integrity: code that mostly appeared in large bursts
+    for (const ts of typingStats ?? []) {
+      if (
+        ts?.totalChars > 100 &&
+        ts.burstChars / ts.totalChars > 0.6 &&
+        questions.some((q) => q.id === ts.questionId && q.type === 'code')
+      ) {
+        flags.push(`code for ${ts.questionId} appeared mostly in large bursts (possible external paste)`);
+      }
+    }
 
     const feedback = this.templateFeedback(assessment.role_title, sectionScores);
 

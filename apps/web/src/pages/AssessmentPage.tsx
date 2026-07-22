@@ -3,10 +3,18 @@ import { useParams, useSearchParams } from 'react-router-dom';
 
 interface CandidateQuestion {
   id: string;
-  type: 'mcq' | 'text';
+  type: 'mcq' | 'text' | 'code';
   section: string;
   prompt: string;
   options?: string[];
+  starterCode?: string;
+  testCalls?: string[];
+}
+
+interface RunResult {
+  results: Array<{ call: string; pass: boolean; error?: string }>;
+  passed: number;
+  total: number;
 }
 
 interface AttemptData {
@@ -42,6 +50,42 @@ export default function AssessmentPage() {
   const [error, setError] = useState<string | null>(null);
   const eventsRef = useRef<Array<{ type: string; at: string }>>([]);
   const submittedRef = useRef(false);
+  // Typing-pattern integrity: chars typed vs chars arriving in large bursts
+  const typingRef = useRef<Map<string, { totalChars: number; burstChars: number }>>(new Map());
+  const [runResults, setRunResults] = useState<Record<string, RunResult>>({});
+  const [running, setRunning] = useState<string | null>(null);
+
+  function trackTyping(qid: string, oldVal: string, newVal: string) {
+    const delta = newVal.length - oldVal.length;
+    if (delta <= 0) return;
+    const s = typingRef.current.get(qid) ?? { totalChars: 0, burstChars: 0 };
+    s.totalChars += delta;
+    if (delta > 30) s.burstChars += delta; // one keystroke never inserts 30+ chars
+    typingRef.current.set(qid, s);
+  }
+
+  async function runTests(q: CandidateQuestion) {
+    if (!attempt) return;
+    setRunning(q.id);
+    try {
+      const res = await fetch(`/api/assessments/attempts/${attempt.attemptId}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          attemptKey: attempt.attemptKey,
+          questionId: q.id,
+          code: (answers[q.id] as string) ?? q.starterCode ?? '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message ?? 'run failed');
+      setRunResults((r) => ({ ...r, [q.id]: data }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRunning(null);
+    }
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -115,7 +159,12 @@ export default function AssessmentPage() {
       const res = await fetch(`/api/assessments/attempts/${attempt.attemptId}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attemptKey: attempt.attemptKey, answers, events: eventsRef.current }),
+        body: JSON.stringify({
+          attemptKey: attempt.attemptKey,
+          answers,
+          events: eventsRef.current,
+          typingStats: [...typingRef.current.entries()].map(([questionId, s]) => ({ questionId, ...s })),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message ?? 'submit failed');
@@ -200,6 +249,36 @@ export default function AssessmentPage() {
                   />
                   <span style={{ color: '#e8eaed', fontSize: '0.9rem' }}>{opt}</span>
                 </label>
+              ))}
+            </div>
+          ) : q.type === 'code' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <textarea
+                rows={10}
+                spellCheck={false}
+                style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.85rem' }}
+                value={(answers[q.id] as string) ?? q.starterCode ?? ''}
+                onChange={(e) => {
+                  const oldVal = (answers[q.id] as string) ?? q.starterCode ?? '';
+                  trackTyping(q.id, oldVal, e.target.value);
+                  setAnswers((a) => ({ ...a, [q.id]: e.target.value }));
+                }}
+                onPaste={() => eventsRef.current.push({ type: 'paste', at: new Date().toISOString() })}
+              />
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <button disabled={running === q.id} onClick={() => runTests(q)} style={{ padding: '6px 14px', fontSize: '0.8rem' }}>
+                  {running === q.id ? 'Running…' : '▶ Run tests'}
+                </button>
+                {runResults[q.id] && (
+                  <span style={{ fontSize: '0.85rem', color: runResults[q.id].passed === runResults[q.id].total ? '#81c995' : '#f2b880' }}>
+                    {runResults[q.id].passed}/{runResults[q.id].total} tests passing
+                  </span>
+                )}
+              </div>
+              {runResults[q.id]?.results.map((r, ri) => (
+                <div key={ri} style={{ fontSize: '0.75rem', fontFamily: 'ui-monospace, monospace', color: r.pass ? '#81c995' : '#f28b82' }}>
+                  {r.pass ? '✓' : '✗'} {r.call}{r.error ? ` — ${r.error}` : ''}
+                </div>
               ))}
             </div>
           ) : (

@@ -44,6 +44,21 @@ export class AssessmentsController {
     return this.assessments.startAttempt(id, body?.key ?? '', body?.name ?? '');
   }
 
+  /** POST /api/assessments/attempts/:attemptId/run — candidate test run for a code question */
+  @Post('attempts/:attemptId/run')
+  runCode(
+    @Param('attemptId') attemptId: string,
+    @Body() body: { attemptKey?: string; questionId?: string; code?: string },
+  ) {
+    if (!body?.questionId) throw new BadRequestException('questionId required');
+    return this.assessments.runCode(
+      attemptId,
+      body?.attemptKey ?? '',
+      body.questionId,
+      body?.code ?? '',
+    );
+  }
+
   /** POST /api/assessments/attempts/:attemptId/submit */
   @Post('attempts/:attemptId/submit')
   submit(
@@ -53,6 +68,7 @@ export class AssessmentsController {
       attemptKey?: string;
       answers?: Record<string, string | number>;
       events?: Array<{ type: string; at?: string }>;
+      typingStats?: Array<{ questionId: string; totalChars: number; burstChars: number }>;
     },
   ) {
     return this.assessments.submit(
@@ -60,6 +76,7 @@ export class AssessmentsController {
       body?.attemptKey ?? '',
       body?.answers ?? {},
       body?.events ?? [],
+      body?.typingStats,
     );
   }
 
