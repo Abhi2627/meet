@@ -11,6 +11,7 @@ import { AssessmentsService } from '../assessments/assessments.service';
 import { InterviewsService } from '../interviews/interviews.service';
 import { MeetingsService } from '../meetings/meetings.service';
 import { LlmService } from '../ai/llm.service';
+import { NotificationsService } from './notifications.service';
 
 export type Stage =
   | 'applied'
@@ -35,6 +36,7 @@ export class JobsService {
     private readonly interviews: InterviewsService,
     private readonly meetings: MeetingsService,
     private readonly llm: LlmService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------- Jobs ----------
@@ -139,6 +141,15 @@ export class JobsService {
         JSON.stringify(report),
         JSON.stringify([this.event('applied', 'application received; profile analysis completed')]),
       );
+    await this.notifications.enqueue({
+      applicationId: id,
+      jobId,
+      kind: 'applied',
+      subject: `Application received — ${job.role_title}`,
+      body: 'Thanks for applying. Your resume and profiles have been analyzed. Track your progress and any next steps here.',
+      actionUrl: `/application/${id}?key=${statusKey}`,
+    });
+
     return { applicationId: id, statusKey, statusPath: `/application/${id}?key=${statusKey}` };
   }
 
@@ -239,11 +250,20 @@ export class JobsService {
         .run(stage, JSON.stringify(history), ...cols.map((c) => fields[c] as any), appId);
     };
 
+    const notify = (kind: string, subject: string, body: string, actionUrl?: string) =>
+      this.notifications.enqueue({ applicationId: appId, jobId, kind, subject, body, actionUrl });
+
     switch (action) {
       case 'invite_oa': {
         const oa = job.assessment_id ? JSON.parse(job.assessment_id) : null;
         if (!oa) throw new BadRequestException('this job has no assessment configured');
         set({ oa_path: oa.path }, 'oa_invited', 'invited to online assessment');
+        await notify(
+          'oa_invited',
+          `Online assessment — ${job.role_title}`,
+          'You have been invited to a timed, proctored online assessment. Start when you have uninterrupted time.',
+          oa.path,
+        );
         return { ok: true, stage: 'oa_invited', oaPath: oa.path };
       }
       case 'invite_interview': {
@@ -260,6 +280,12 @@ export class JobsService {
           'interview_invited',
           'invited to AI interview',
         );
+        await notify(
+          'interview_invited',
+          `AI panel interview — ${job.role_title}`,
+          'You have been invited to an AI panel interview (~15–20 min). You will receive your full scores and feedback immediately after.',
+          interviewPath,
+        );
         return {
           ok: true,
           stage: 'interview_invited',
@@ -272,15 +298,28 @@ export class JobsService {
         // from stage-appropriate templates, never AI free-text.
         const feedback = this.rejectionTemplate(job.role_title, a.stage, reason);
         set({ feedback }, 'rejected', `rejected at stage '${a.stage}'${reason ? ` (${reason})` : ''}`);
+        await notify('rejected', `Update on your application — ${job.role_title}`, feedback);
         return { ok: true, stage: 'rejected', feedback };
       }
       case 'advance': {
         set({}, 'advanced', 'advanced to human rounds — contact details unlocked for recruiter');
+        await notify(
+          'advanced',
+          `Good news — ${job.role_title}`,
+          'You have advanced to human interview rounds with the team. Watch for your interview room link here.',
+        );
         return { ok: true, stage: 'advanced' };
       }
       default:
         throw new BadRequestException('unknown action');
     }
+  }
+
+  /** Candidate notification feed (status-key gated). */
+  notificationFeed(appId: string, statusKey: string) {
+    const a = this.appRow(appId);
+    if (a.status_key !== statusKey) throw new ForbiddenException('invalid status link');
+    return this.notifications.forApplication(appId);
   }
 
   /**

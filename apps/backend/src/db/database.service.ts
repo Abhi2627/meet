@@ -180,6 +180,19 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         created_at     TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE INDEX IF NOT EXISTS idx_applications_job ON job_applications(job_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id             TEXT PRIMARY KEY,
+        application_id TEXT NOT NULL,
+        job_id         TEXT NOT NULL,
+        kind           TEXT NOT NULL,
+        subject        TEXT NOT NULL,
+        body           TEXT NOT NULL,
+        action_url     TEXT,
+        delivery       TEXT NOT NULL DEFAULT 'pending',
+        created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_notifications_app ON notifications(application_id, created_at);
     `);
 
     // Additive migrations for existing databases

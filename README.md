@@ -66,6 +66,7 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Human rounds with an AI fairness observer**: final interviews run in platform meeting rooms; a disclosed AI observer reviews the transcript on BOTH sides — flagging interviewer bias (protected-characteristic questions, hostile conduct) and candidate unfair means. Fairness verdict attached to the application
 - **Audit history** on every application: each stage change and decision logged (compliance/fairness)
 - **Compliance / bias-audit export**: identity-free JSON + CSV export per job — funnel metrics (applied/advanced/rejected per stage, pass-through rates), fit-score distribution, and an anonymized per-application decision log — the artifacts an independent bias audit needs (EU AI Act Art. 14 human-oversight records; NYC Local Law 144 AEDT audit data). No protected-attribute data is ever collected
+- **Notification outbox**: every funnel event (applied, OA/interview invited, advanced, rejected) is recorded durably and pushed through a delivery channel — an optional webhook (`NOTIFY_WEBHOOK_URL`, for the company's own email/ATS integration) plus a candidate-facing updates feed on the status page. Delivery is best-effort and logged; a failed webhook never loses the notification. Email/SMS are drop-in channels later
 
 ## Status
 

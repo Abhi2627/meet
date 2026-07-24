@@ -25,6 +25,7 @@ export default function ApplicationStatusPage() {
   const [params] = useSearchParams();
   const key = params.get('key') ?? '';
   const [status, setStatus] = useState<Status | null>(null);
+  const [notifications, setNotifications] = useState<Array<{ id: string; kind: string; subject: string; body: string; actionUrl: string | null; createdAt: string }>>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,6 +37,10 @@ export default function ApplicationStatusPage() {
         setStatus(d);
       })
       .catch((e) => setError(e.message));
+    fetch(`/api/jobs/applications/${appId}/notifications?key=${encodeURIComponent(key)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setNotifications)
+      .catch(() => undefined);
   }, [appId, key]);
 
   if (error) return <main className="home"><h1>Status unavailable</h1><p className="error">{error}</p></main>;
@@ -86,6 +91,26 @@ export default function ApplicationStatusPage() {
             <button>Join interview room</button>
           </a>
         </div>
+      )}
+
+      {notifications.length > 0 && (
+        <>
+          <h2 style={{ fontSize: '1rem', margin: '10px 0 0' }}>Updates</h2>
+          {[...notifications].reverse().map((n) => (
+            <div key={n.id} className="setup-box">
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <strong style={{ fontSize: '0.85rem' }}>{n.subject}</strong>
+                <span style={{ fontSize: '0.75rem', color: '#5f6368', whiteSpace: 'nowrap' }}>
+                  {new Date(n.createdAt).toLocaleString()}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6', lineHeight: 1.5 }}>{n.body}</p>
+              {n.actionUrl && status.stage !== 'rejected' && (
+                <a href={n.actionUrl} style={{ color: '#8ab4f8', fontSize: '0.8rem' }}>Open →</a>
+              )}
+            </div>
+          ))}
+        </>
       )}
 
       <p className="setup-hint">

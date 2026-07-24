@@ -117,6 +117,12 @@ export class JobsController {
     return this.jobs.status(appId, key ?? '');
   }
 
+  /** GET /api/jobs/applications/:appId/notifications?key=<statusKey> — candidate feed */
+  @Get('applications/:appId/notifications')
+  notifications(@Param('appId') appId: string, @Query('key') key?: string) {
+    return this.jobs.notificationFeed(appId, key ?? '');
+  }
+
   /** GET /api/jobs/:id/dashboard?key=<recruiterKey> — ranked applications */
   @Get(':id/dashboard')
   dashboard(@Param('id') id: string, @Query('key') key?: string) {
