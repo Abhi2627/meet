@@ -38,6 +38,7 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - `npm run dev` — backend + web with hot reload
 - `npm run build` — production builds
 - `npm run typecheck` — TS checks across workspaces
+- `npm test` — build + boot backend + run all E2E suites (no external keys needed; see `tests/`)
 
 ## Features
 
