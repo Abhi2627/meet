@@ -328,6 +328,72 @@ export class JobsService {
     return this.notifications.forApplication(appId);
   }
 
+  // ---------- Candidate data rights (GDPR/DPDP) ----------
+
+  /** Transparency: what personal data is held for this application. */
+  dataSummary(appId: string, statusKey: string) {
+    const a = this.appRow(appId);
+    if (a.status_key !== statusKey) throw new ForbiddenException('invalid status link');
+    const links = JSON.parse(a.links ?? '[]') as Array<{ url: string }>;
+    const erased = a.stage === 'erased' || a.name === '[erased]';
+    return {
+      erased,
+      held: erased
+        ? {}
+        : {
+            name: !!a.name,
+            email: !!a.email,
+            resume: !!a.resume_text,
+            profileLinks: links.length,
+          },
+      note: erased
+        ? 'Your personal data has been erased. An anonymized record of the hiring decision is retained for audit/compliance only.'
+        : 'This data is used only to evaluate your application and is never shared with the company beyond scores and evaluations. You can erase it at any time.',
+    };
+  }
+
+  /**
+   * Right to erasure. Purges PII (name, email, resume, profile links) and the
+   * raw profile evidence, replacing them with tombstones. The ANONYMIZED
+   * decision record (application ref, fit score, stage history) is retained —
+   * this is the lawful basis balance: erase personal data, keep the
+   * non-identifying audit trail a bias audit legally requires.
+   */
+  eraseData(appId: string, statusKey: string) {
+    const a = this.appRow(appId);
+    if (a.status_key !== statusKey) throw new ForbiddenException('invalid status link');
+    if (a.name === '[erased]') return { ok: true, alreadyErased: true };
+
+    // Keep only the non-identifying fit score from the profile report
+    let slimReport: Record<string, unknown> | null = null;
+    if (a.profile_report) {
+      try {
+        const rep = JSON.parse(a.profile_report);
+        slimReport = { fitScore: rep.fitScore ?? null };
+      } catch {
+        slimReport = null;
+      }
+    }
+    const history = JSON.parse(a.history ?? '[]') as unknown[];
+    history.push(this.event(a.stage, 'candidate exercised right to erasure — personal data purged, anonymized audit record retained'));
+
+    this.database.db
+      .prepare(
+        `UPDATE job_applications
+           SET name='[erased]', email='[erased]', resume_text=NULL, links='[]',
+               profile_report=?, human_round=NULL, history=?
+         WHERE id=?`,
+      )
+      .run(slimReport ? JSON.stringify(slimReport) : null, JSON.stringify(history), appId);
+
+    // Purge notification bodies (may contain the role/personal context)
+    this.database.db
+      .prepare("UPDATE notifications SET body='[erased]', subject='[erased]', action_url=NULL WHERE application_id=?")
+      .run(appId);
+
+    return { ok: true, erased: true };
+  }
+
   /**
    * Human round: a real meeting room on the platform, with the AI fairness
    * observer active. Both sides are told the session is monitored — the

@@ -27,6 +27,8 @@ export default function ApplicationStatusPage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [notifications, setNotifications] = useState<Array<{ id: string; kind: string; subject: string; body: string; actionUrl: string | null; createdAt: string }>>([]);
   const [error, setError] = useState<string | null>(null);
+  const [dataInfo, setDataInfo] = useState<{ erased: boolean; held: any; note: string } | null>(null);
+  const [erasing, setErasing] = useState(false);
 
   useEffect(() => {
     if (!appId) return;
@@ -41,7 +43,33 @@ export default function ApplicationStatusPage() {
       .then((r) => (r.ok ? r.json() : []))
       .then(setNotifications)
       .catch(() => undefined);
+    loadData();
   }, [appId, key]);
+
+  function loadData() {
+    fetch(`/api/jobs/applications/${appId}/data?key=${encodeURIComponent(key)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setDataInfo)
+      .catch(() => undefined);
+  }
+
+  async function eraseData() {
+    if (!window.confirm('Erase your personal data (name, email, resume, links)? This cannot be undone. An anonymized record of the decision is kept for audit only.')) return;
+    setErasing(true);
+    try {
+      const res = await fetch(`/api/jobs/applications/${appId}/erase`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      if (!res.ok) throw new Error((await res.json()).message ?? 'failed');
+      loadData();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setErasing(false);
+    }
+  }
 
   if (error) return <main className="home"><h1>Status unavailable</h1><p className="error">{error}</p></main>;
   if (!status) return <main className="home"><p>Loading…</p></main>;
@@ -110,6 +138,34 @@ export default function ApplicationStatusPage() {
               )}
             </div>
           ))}
+        </>
+      )}
+
+      {dataInfo && (
+        <>
+          <h2 style={{ fontSize: '1rem', margin: '10px 0 0' }}>Your data & privacy</h2>
+          <div className="setup-box">
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#9aa0a6', lineHeight: 1.5 }}>{dataInfo.note}</p>
+            {!dataInfo.erased && (
+              <>
+                <div style={{ fontSize: '0.8rem', color: '#9aa0a6' }}>
+                  Held: {[
+                    dataInfo.held.name && 'name',
+                    dataInfo.held.email && 'email',
+                    dataInfo.held.resume && 'resume',
+                    dataInfo.held.profileLinks ? `${dataInfo.held.profileLinks} profile link(s)` : null,
+                  ].filter(Boolean).join(' · ')}
+                </div>
+                <button
+                  onClick={eraseData}
+                  disabled={erasing}
+                  style={{ background: '#5c2b29', alignSelf: 'flex-start', padding: '7px 14px', fontSize: '0.85rem' }}
+                >
+                  {erasing ? 'Erasing…' : 'Erase my data'}
+                </button>
+              </>
+            )}
+          </div>
         </>
       )}
 

@@ -68,6 +68,7 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Audit history** on every application: each stage change and decision logged (compliance/fairness)
 - **Compliance / bias-audit export**: identity-free JSON + CSV export per job — funnel metrics (applied/advanced/rejected per stage, pass-through rates), fit-score distribution, and an anonymized per-application decision log — the artifacts an independent bias audit needs (EU AI Act Art. 14 human-oversight records; NYC Local Law 144 AEDT audit data). No protected-attribute data is ever collected
 - **Notification outbox**: every funnel event (applied, OA/interview invited, advanced, rejected) is recorded durably and pushed through a delivery channel — an optional webhook (`NOTIFY_WEBHOOK_URL`, for the company's own email/ATS integration) plus a candidate-facing updates feed on the status page. Delivery is best-effort and logged; a failed webhook never loses the notification. Email/SMS are drop-in channels later
+- **Candidate data rights (GDPR/DPDP)**: candidates see exactly what personal data is held and can erase it at any time from their status page. Erasure purges name, email, resume, and links (and notification bodies) to tombstones, while the *anonymized* decision record (application ref, fit score, stage history) is retained — reconciling the right to erasure with the audit-retention a bias audit legally requires
 
 ## Status
 

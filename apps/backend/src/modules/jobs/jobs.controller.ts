@@ -130,6 +130,18 @@ export class JobsController {
     return this.jobs.notificationFeed(appId, key ?? '');
   }
 
+  /** GET /api/jobs/applications/:appId/data?key=<statusKey> — what PII is held */
+  @Get('applications/:appId/data')
+  dataSummary(@Param('appId') appId: string, @Query('key') key?: string) {
+    return this.jobs.dataSummary(appId, key ?? '');
+  }
+
+  /** POST /api/jobs/applications/:appId/erase — right to erasure (status-key gated) */
+  @Post('applications/:appId/erase')
+  erase(@Param('appId') appId: string, @Body() body: { key?: string }) {
+    return this.jobs.eraseData(appId, body?.key ?? '');
+  }
+
   /** GET /api/jobs/:id/dashboard?key=<recruiterKey> — ranked applications */
   @Get(':id/dashboard')
   dashboard(@Param('id') id: string, @Query('key') key?: string) {
