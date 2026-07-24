@@ -41,7 +41,12 @@ export class JobsService {
 
   // ---------- Jobs ----------
 
-  async create(input: { roleTitle: string; jd?: string; withAssessment?: boolean }) {
+  async create(input: {
+    roleTitle: string;
+    jd?: string;
+    withAssessment?: boolean;
+    recruiterId?: string;
+  }) {
     const id = `job-${randomUUID().slice(0, 8)}`;
     const recruiterKey = randomUUID();
     const applyKey = randomUUID();
@@ -59,8 +64,8 @@ export class JobsService {
 
     this.database.db
       .prepare(
-        `INSERT INTO jobs (id, role_title, jd, recruiter_key, apply_key, assessment_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+        `INSERT INTO jobs (id, role_title, jd, recruiter_key, apply_key, assessment_id, recruiter_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
       )
       .run(
         id,
@@ -69,6 +74,7 @@ export class JobsService {
         recruiterKey,
         applyKey,
         assessmentId ? JSON.stringify({ id: assessmentId, path: assessmentCandidatePath }) : null,
+        input.recruiterId ?? null,
       );
     return { id, recruiterKey, applyKey };
   }

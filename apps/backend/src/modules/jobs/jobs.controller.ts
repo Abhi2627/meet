@@ -14,12 +14,14 @@ import { Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { JobsService } from './jobs.service';
 import { AuditService } from './audit.service';
+import { RecruitersService } from './recruiters.service';
 
 @Controller('jobs')
 export class JobsController {
   constructor(
     private readonly jobs: JobsService,
     private readonly audit: AuditService,
+    private readonly recruiters: RecruitersService,
   ) {}
 
   /** GET /api/jobs/:id/audit?key=<recruiterKey>&format=json|csv — compliance export */
@@ -67,12 +69,17 @@ export class JobsController {
 
   /** POST /api/jobs — recruiter creates a job (optionally with an auto-generated OA) */
   @Post()
-  async create(@Body() body: { roleTitle?: string; jd?: string; withAssessment?: boolean }) {
+  async create(
+    @Body() body: { roleTitle?: string; jd?: string; withAssessment?: boolean; accountKey?: string },
+  ) {
     if (!body?.roleTitle?.trim()) throw new BadRequestException('roleTitle is required');
+    // Resolve optional account before creating the job so an invalid key fails fast
+    const recruiterId = body.accountKey ? this.recruiters.resolve(body.accountKey).id : undefined;
     const created = await this.jobs.create({
       roleTitle: body.roleTitle,
       jd: body.jd,
       withAssessment: body.withAssessment ?? true,
+      recruiterId,
     });
     return {
       id: created.id,

@@ -56,7 +56,8 @@ Open http://localhost:5173 in two browser tabs, create a meeting in one, join wi
 - **Speech content safety, two tiers**: profanity/threat tripwire, then LLM context confirmation (clinical/educational usage is NOT flagged — any language); strike-based server mute, private warning first, always host-reversible
 - **Engagement analytics** (interaction-based, no camera surveillance): per-participant minutes/speaking/chat/questions + composite score; post-meeting report with decisions, action items, and an honest decision-content efficiency estimate
 
-**AI hiring funnel (company-focused)** — `/jobs/new` (end-to-end pipeline)
+**AI hiring funnel (company-focused)** — `/recruiter` (account + multi-job console) or `/jobs/new` (single job)
+- **Recruiter console**: create an org account, post jobs (each with an auto-generated AI assessment), and manage every job's applications from one place — per-job applicant counts and stage breakdowns, dashboard + apply links. Standalone jobs (no account) still work. This is the seam the platform-phase auth/SSO replaces after the merge
 - **Apply with resume + links**: candidates upload a resume (PDF/txt, parsed in-memory) and paste profile links (GitHub, LinkedIn, LeetCode, HackerRank, Codeforces, …) behind an explicit consent checkbox — no account scraping
 - **Privacy wall**: resume and links are analyzed *inside the platform* and never reach the company. Recruiters see scores, AI evaluations, and integrity flags only; contact details and links unlock only after a human advances the candidate. Resume text is never exposed
 - **Layer 1 — Profile intelligence**: resume claims cross-checked against verified GitHub public data; unverifiable claims become probe topics for later layers; fit score ranks the dashboard

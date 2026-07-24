@@ -10,6 +10,7 @@ import AssessmentSetupPage from './pages/AssessmentSetupPage';
 import AssessmentPage from './pages/AssessmentPage';
 import AssessmentResultsPage from './pages/AssessmentResultsPage';
 import JobSetupPage from './pages/JobSetupPage';
+import RecruiterHomePage from './pages/RecruiterHomePage';
 import ApplyPage from './pages/ApplyPage';
 import ApplicationStatusPage from './pages/ApplicationStatusPage';
 import JobDashboardPage from './pages/JobDashboardPage';
@@ -27,6 +28,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/assessments/new" element={<AssessmentSetupPage />} />
         <Route path="/assessment/:id" element={<AssessmentPage />} />
         <Route path="/assessments/:id/results" element={<AssessmentResultsPage />} />
+        <Route path="/recruiter" element={<RecruiterHomePage />} />
         <Route path="/jobs/new" element={<JobSetupPage />} />
         <Route path="/apply/:id" element={<ApplyPage />} />
         <Route path="/application/:appId" element={<ApplicationStatusPage />} />

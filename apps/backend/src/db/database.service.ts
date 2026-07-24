@@ -162,6 +162,13 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         created_at    TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
+      CREATE TABLE IF NOT EXISTS recruiters (
+        id          TEXT PRIMARY KEY,
+        org_name    TEXT NOT NULL,
+        account_key TEXT NOT NULL,
+        created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
       CREATE TABLE IF NOT EXISTS job_applications (
         id             TEXT PRIMARY KEY,
         job_id         TEXT NOT NULL,
@@ -210,6 +217,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       'ALTER TABLE job_applications ADD COLUMN resume_text TEXT',
       // Human round: JSON {room, recruiterHostKey, fairnessReport?}
       'ALTER TABLE job_applications ADD COLUMN human_round TEXT',
+      // Optional recruiter account that owns the job (multi-job console)
+      'ALTER TABLE jobs ADD COLUMN recruiter_id TEXT',
     ];
     for (const sql of alters) {
       try {
